@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CS2 Lineups</title>
+<script>
+/* Téléphone → version mobile (mobile.html), en gardant le lien (#map/lineup/…).
+   « Version bureau » sur le mobile ajoute ?desktop=1 : on reste ici pour la session. */
+(function(){try{
+  var q=new URLSearchParams(location.search);
+  if(q.has("desktop")){sessionStorage.setItem("cs2_desktop","1");return;}
+  if(sessionStorage.getItem("cs2_desktop"))return;
+  if(matchMedia("(max-width: 820px) and (pointer: coarse)").matches)location.replace("mobile.html"+location.hash);
+}catch(e){}})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
