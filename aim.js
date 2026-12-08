@@ -37,10 +37,13 @@ function prepImage(url){
   if(prepCache.has(url))return prepCache.get(url);
   const p=new Promise((res,rej)=>{
     const img=new Image();
+    let triedPlain=false;
+    img.crossOrigin="anonymous"; // lets us read the pixels even when the host serves images from elsewhere
     img.onload=()=>{
       const w=img.naturalWidth,h=img.naturalHeight;
       const cv=document.createElement("canvas");cv.width=w;cv.height=h;
       const g=cv.getContext("2d");g.drawImage(img,0,0);
+      try{
       // replace the centre with the best-matching nearby patch (keeps the texture), feathered edges
       const r=Math.max(10,Math.round(h*0.012)),cx=Math.floor(w/2),cy=Math.floor(h/2),R=r+4,S=2*R+1;
       const get=(x,y)=>g.getImageData(x-R,y-R,S,S).data;
@@ -62,9 +65,19 @@ function prepImage(url){
         }
         g.putImageData(out,cx-R,cy-R);
       }
+      }catch(e){
+        // pixels can't be read (cross-origin host): hide the crosshair with a blurred disc instead
+        const r=Math.max(12,Math.round(h*0.014)),cx=w/2,cy=h/2;
+        g.save();g.beginPath();g.arc(cx,cy,r,0,7);g.clip();g.filter="blur("+Math.round(r*0.6)+"px)";
+        g.drawImage(img,-3*r,0);g.restore();
+      }
       res({canvas:cv,w,h});
     };
-    img.onerror=rej;img.src=url;
+    img.onerror=()=>{
+      if(!triedPlain){triedPlain=true;img.removeAttribute("crossorigin");img.src=url+(url.includes("?")?"&":"?")+"nocors=1";return;}
+      prepCache.delete(url);rej(new Error("load"));
+    };
+    img.src=url;
   });
   prepCache.set(url,p);return p;
 }
@@ -116,7 +129,7 @@ function openViewer(opts){ // opts:{url, hud(html), onDone(result)}
     if(!V||V.el!==el)return;
     V.img=img;el.querySelector(".aimv-load").remove();
     resize();startRound();
-  }).catch(()=>{el.querySelector(".aimv-load span").textContent="⚠";});
+  }).catch(()=>{const l=el.querySelector(".aimv-load");if(l)l.innerHTML='<b style="color:#fff;font-family:var(--mono,monospace)">⚠ image introuvable — Échap pour quitter</b>';});
 
   // input
   const look=(dx,dy,precise)=>{
