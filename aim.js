@@ -14,17 +14,19 @@
 /* ---------- tuning ---------- */
 const OK_DEG=0.75;     // ≤ this: right on
 const CLOSE_DEG=2;     // ≤ this: almost (counted as missed)
-const ZOOM=1.3;        // image shown a bit bigger than the screen, to have room to look around
+const ZOOM_DEF=0.9;    // picture size vs screen (1 = fills the screen); the wheel changes it
+const ZOOM_KEY="cs2_aim_zoom";
+let ZOOM=+localStorage.getItem(ZOOM_KEY)||ZOOM_DEF;
 const SENS_KEY="cs2_aim_sens";
 
 const TXT={
 en:{go:"Get in position",goSub:"You are placed where you throw from. Look around with the mouse and click where you aim.",
-  start:"Click to start",hint:"Mouse = look · Click = aim here · Shift = precise · Esc = quit",
+  start:"Click to start",hint:"Mouse = look · Click = aim here · Shift = precise · Wheel = zoom · Esc = quit",
   touch:"Drag to look around, then press Aim",shoot:"Aim here",sens:"Sensitivity",
   ok:"Spot on!",close:"Almost",miss:"Missed",off:"off by",show:"Show the right spot",cont:"Continue",retry:"Try again",
   done:"Your aim",redo:"Redo",second:"2nd try",immersive:"Immersive mode",classic:"Classic mode (4 screenshots)"},
 fr:{go:"Se mettre en position",goSub:"Tu es placé à l'endroit du lancer. Regarde autour de toi à la souris et clique là où tu vises.",
-  start:"Clique pour commencer",hint:"Souris = regarder · Clic = viser ici · Maj = précis · Échap = quitter",
+  start:"Clique pour commencer",hint:"Souris = regarder · Clic = viser ici · Maj = précis · Molette = zoom · Échap = quitter",
   touch:"Glisse pour regarder, puis appuie sur Viser",shoot:"Viser ici",sens:"Sensibilité",
   ok:"Pile dessus !",close:"Presque",miss:"Raté",off:"écart",show:"Voir le bon point",cont:"Continuer",retry:"Réessayer",
   done:"Ta visée",redo:"Refaire",second:"2e essai",immersive:"Mode immersif",classic:"Mode classique (4 captures)"},
@@ -135,11 +137,14 @@ function openViewer(opts){ // opts:{url, hud(html), onDone(result)}
   const look=(dx,dy,precise)=>{
     if(!V.img||V.state!=="aim")return;
     const s=(+sens.value)*(precise?0.25:1)/V.z;
-    const [mx,my]=margins();
-    V.cx=Math.min(V.img.w-mx,Math.max(mx,V.cx+dx*s));
-    V.cy=Math.min(V.img.h-my,Math.max(my,V.cy+dy*s));
+    V.cx+=dx*s;V.cy+=dy*s;clampView();
     draw();
   };
+  el.addEventListener("wheel",e=>{
+    if(!V.img)return;e.preventDefault();
+    ZOOM=Math.min(1.6,Math.max(0.6,ZOOM*(e.deltaY<0?1.08:1/1.08)));localStorage.setItem(ZOOM_KEY,ZOOM.toFixed(3));
+    V.z=ZOOM*Math.max(innerWidth/V.img.w,innerHeight/V.img.h);clampView();draw();
+  },{passive:false});
   V.onMove=e=>{if(V.locked)look(e.movementX,e.movementY,e.shiftKey);};
   document.addEventListener("mousemove",V.onMove);
   V.onLock=()=>{V.locked=document.pointerLockElement===el;el.classList.toggle("locked",V.locked);
@@ -169,13 +174,17 @@ function lock(){
   try{const p=V.el.requestPointerLock({unadjustedMovement:true});if(p&&p.catch)p.catch(()=>{try{V.el.requestPointerLock();}catch(e){}});}
   catch(e){try{V.el.requestPointerLock();}catch(_){}}
 }
-/* the view can't go too far past the picture's edges (at most 20% of the screen is dark) */
-function margins(){return [innerWidth/V.z*0.3,innerHeight/V.z*0.3];}
+/* how far the view centre may move from the picture's centre (image px): the right spot stays on screen-ish */
+function limits(){return [Math.max(V.img.w/2-innerWidth/V.z*0.45,innerWidth/V.z*0.22),Math.max(V.img.h/2-innerHeight/V.z*0.45,innerHeight/V.z*0.22)];}
+function clampView(){
+  const [lx,ly]=limits(),{w,h}=V.img;
+  V.cx=Math.min(w/2+lx,Math.max(w/2-lx,V.cx));V.cy=Math.min(h/2+ly,Math.max(h/2-ly,V.cy));
+}
 function startRound(){
-  const {w,h}=V.img,[mx,my]=margins();
-  // start looking somewhere else, in a random direction, as far as the picture allows
+  const {w,h}=V.img,[lx,ly]=limits();
+  // start looking somewhere else, in a random direction
   const a=Math.random()*Math.PI*2,k=0.55+Math.random()*0.45;
-  V.cx=w/2+Math.cos(a)*k*(w/2-mx);V.cy=h/2+Math.sin(a)*k*(h/2-my);
+  V.cx=w/2+Math.cos(a)*k*lx;V.cy=h/2+Math.sin(a)*k*ly;
   V.shot=null;V.state="aim";
   V.el.classList.remove("done");V.el.querySelector(".aimv-res").innerHTML="";
   V.el.classList.toggle("paused",!V.locked&&!V.el.classList.contains("touch"));
