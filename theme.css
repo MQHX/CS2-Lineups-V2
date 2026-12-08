@@ -1,0 +1,128 @@
+/* ============================================================
+   CS2 LINEUPS — thème « HUD tactique » (bureau)
+   Chargé après le <style> d'index.html : ne fait que surcharger.
+   La version mobile (mobile.html) n'utilise pas ce fichier.
+   ============================================================ */
+:root{
+  --bg0:#07090C; --bg1:#0E1217; --bg2:#151A21; --bg3:#1E252E;
+  --line:rgba(255,255,255,.08); --line-soft:rgba(255,255,255,.05);
+  --t:#F5A524; --ct:#5DA9FF;
+  --rail-w:300px; --panel-w:clamp(420px,34vw,660px);
+  --hdr-h:58px;
+}
+body.hide-rail{--rail-w:0px}
+body.hide-panel{--panel-w:0px}
+body::before{background-image:none;background:radial-gradient(1200px 700px at 50% 40%,#0F151D,transparent 70%)}
+
+/* ---------- header ---------- */
+header{height:var(--hdr-h);gap:18px;padding:0 22px;background:linear-gradient(#0D1015,#090B0E);border-bottom:1px solid var(--line);backdrop-filter:none}
+.brand{font-size:18px;letter-spacing:.16em}
+.hdr-map{font-size:14px;letter-spacing:.16em}
+.btn{border-radius:4px}
+.btn-ghost{border-color:var(--line)}
+.btn-ghost:hover{border-color:rgba(245,165,36,.5)}
+#qt-search{border-radius:4px;height:36px;background:#0B0E12}
+.qt-wrap{flex:0 1 440px}
+
+/* ---------- HOME ---------- */
+#home{max-width:none;margin:0;padding:26px 26px 40px}
+.home-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.home-title{font-size:clamp(30px,3.2vw,46px);letter-spacing:.06em;line-height:1}
+.home-sub{font-size:12px;letter-spacing:.22em;text-transform:uppercase;margin-top:10px}
+.home-stats{display:flex;gap:34px}
+.home-stats div{display:flex;flex-direction:column;align-items:flex-end}
+.home-stats b{font-family:var(--disp);font-weight:700;font-size:32px;line-height:1}
+.home-stats span{font-family:var(--mono);font-size:10.5px;color:var(--mut);letter-spacing:.2em;text-transform:uppercase;margin-top:6px}
+.map-grid{margin-top:22px;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-auto-rows:max(230px,calc((100vh - var(--hdr-h) - 190px) / 2))}
+.map-card{position:relative;display:block;border:none;border-radius:0;background:#0C1015;overflow:hidden;
+  clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px));
+  transition:transform .2s}
+.map-card:hover{transform:translateY(-3px)}
+.map-card::after{content:"";position:absolute;inset:0;border:1px solid var(--line);pointer-events:none;transition:border-color .2s}
+.map-card:hover::after{border-color:var(--t)}
+.mc-photo{position:absolute;inset:0;background-size:cover;background-position:center;filter:grayscale(.5) brightness(.2);transform:scale(1.04);transition:filter .35s,transform .5s}
+.map-card:hover .mc-photo{filter:grayscale(0) brightness(.42);transform:scale(1.1)}
+.map-card::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(circle at 50% 42%,rgba(245,165,36,.07),transparent 60%),linear-gradient(180deg,transparent 45%,rgba(7,9,12,.92))}
+.mc-logo{position:absolute;left:0;right:0;top:8%;bottom:30%;z-index:2;display:flex;align-items:center;justify-content:center}
+.mc-logo img{max-height:100%;max-width:62%;object-fit:contain;filter:drop-shadow(0 8px 22px rgba(0,0,0,.7));transition:transform .3s}
+.map-card:hover .mc-logo img{transform:scale(1.06)}
+.map-card.is-radar .mc-logo{top:0;bottom:0}
+.map-card.is-radar .mc-logo img{max-width:100%;opacity:.5}
+.mc-foot{position:absolute;left:22px;right:22px;bottom:18px;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.mc-txt{display:flex;flex-direction:column;gap:4px;min-width:0}
+.map-card-name{font-size:clamp(20px,1.9vw,32px);font-weight:700;letter-spacing:.08em;line-height:1}
+.map-card-count{font-size:12px;color:#AAB3BE;letter-spacing:.04em}
+.map-card-count b{color:var(--t);font-weight:500}
+.mc-bars{display:flex;align-items:flex-end;gap:5px;height:34px}
+.mc-bars i{width:7px;background:var(--c);opacity:.9}
+.mc-go{position:absolute;right:20px;top:18px;z-index:2;font-family:var(--disp);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+  background:var(--t);color:#120c02;padding:6px 12px;opacity:0;transform:translateY(-4px);transition:all .2s}
+.map-card:hover .mc-go{opacity:1;transform:none}
+.map-card.soon .mc-logo img{filter:grayscale(1) brightness(.5)}
+.map-card.soon .map-card-name{color:#6B7480}
+.map-card.soon .mc-bars{display:none}
+#home-favs{margin-top:26px}
+@media (prefers-reduced-motion:reduce){.map-card,.mc-photo,.mc-logo img,.mc-go{transition:none}}
+
+/* ---------- VIEWER : plein écran ---------- */
+@media (min-width:1201px){
+  #viewer .stage{position:relative;height:calc(100vh - var(--hdr-h));padding:0;gap:0;align-items:stretch;
+    grid-template-columns:var(--rail-w) minmax(0,1fr) var(--panel-w);transition:grid-template-columns .25s ease}
+  .localbar.show ~ #viewer .stage{height:calc(100vh - var(--hdr-h) - 60px)}
+  .rail>*{flex-shrink:0}
+  .rail{position:relative;top:0;height:100%;max-height:none;padding:16px 14px 24px 16px;gap:12px;background:var(--bg1);border-right:1px solid var(--line);min-width:0}
+  .panel{position:relative;top:0;height:100%;max-height:none;border:none;border-left:1px solid var(--line);border-radius:0;background:var(--bg1);min-width:0}
+  body.hide-rail .rail,body.hide-panel .panel{visibility:hidden;border:none}
+  .map-col{height:100%;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 48%,#111821,#07090C 72%)}
+  .mapframe{width:min(100cqw - 40px,100cqh - 66px);max-width:none;margin:0}
+  /* lightbox : laisse le panneau de droite visible */
+  #lightbox.show{right:var(--panel-w)}
+}
+@media (min-width:1100px) and (max-width:1200px){#lightbox.show{right:0}}
+
+/* boutons pour réduire / rouvrir les panneaux */
+.col-toggle{display:none}
+@media (min-width:1201px){
+  .col-toggle{display:flex;position:absolute;top:50%;z-index:30;width:18px;height:64px;margin-top:-32px;align-items:center;justify-content:center;
+    background:var(--bg2);border:1px solid var(--line);color:var(--mut);font-size:13px;line-height:1;transition:left .25s ease,right .25s ease,color .15s,border-color .15s}
+  .col-toggle:hover{color:var(--t);border-color:rgba(245,165,36,.6)}
+  #tg-rail{left:var(--rail-w);border-left:none;border-radius:0 6px 6px 0}
+  #tg-panel{right:var(--panel-w);border-right:none;border-radius:6px 0 0 6px}
+  #tg-rail::before{content:"‹"}
+  #tg-panel::before{content:"›"}
+  body.hide-rail #tg-rail::before{content:"›"}
+  body.hide-panel #tg-panel::before{content:"‹"}
+}
+
+/* ---------- rail ---------- */
+.rail-box{border-radius:6px;background:transparent;border-color:var(--line-soft)}
+.modeswitch{border-radius:4px}
+.fico{border-radius:4px}
+.xcard{border-radius:4px}
+.rail-n{color:var(--t);font-family:var(--mono)}
+.rail-lus{padding:12px 0 6px}
+.rail-lus .rail-h{padding:0 12px}
+.lu-grp{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#5E6875;padding:12px 12px 4px}
+.lu-row{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 12px;font-size:13.5px;border-left:2px solid transparent;transition:background .12s}
+.lu-row:hover{background:var(--bg2)}
+.lu-row.on{background:linear-gradient(90deg,rgba(245,165,36,.15),transparent);border-left-color:var(--t)}
+.lu-row .ic{width:15px;height:15px;display:flex;flex:0 0 auto}
+.lu-row .ic svg{width:15px;height:15px}
+.lu-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lu-row .vr{font-family:var(--mono);font-size:10.5px;color:var(--mut);white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- carte ---------- */
+.mapwrap{background:transparent;border:none}
+.mapframe::before,.mapframe::after,.mapframe .ck1,.mapframe .ck2{border-color:var(--t);opacity:.55}
+
+/* ---------- panneau de droite ---------- */
+.dr-pad{padding:20px 22px}
+.lcard{border-radius:6px;background:var(--bg2);padding:14px}
+.lcard-name{font-size:17px;letter-spacing:.05em}
+.lcard-head .ic{width:18px;height:18px}
+.media-item{border-radius:4px}
+.media-item .cap{font-family:var(--disp);font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-size:11.5px;color:var(--t)}
+.dr-title{font-size:24px}
+.dr-empty{padding:60px 30px}

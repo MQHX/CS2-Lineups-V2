@@ -524,6 +524,7 @@ body.training #train{display:block}
 @media (max-width:480px){.tr-opts{grid-template-columns:1fr}}
 @media (max-width:640px){.tr-btn-lbl{display:none}}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 
@@ -545,8 +546,13 @@ body.training #train{display:block}
 </div>
 
 <main id="home">
-  <h1 class="home-title" id="home-title">CS2 Playbook</h1>
-  <p class="home-sub" id="home-sub">made by max</p>
+  <div class="home-head">
+    <div>
+      <h1 class="home-title" id="home-title">CS2 Playbook</h1>
+      <p class="home-sub" id="home-sub">made by max</p>
+    </div>
+    <div class="home-stats" id="home-stats"></div>
+  </div>
   <div class="map-grid" id="map-grid"></div>
 </main>
 
@@ -575,6 +581,8 @@ body.training #train{display:block}
     </div>
 
     <aside class="panel" id="panel"></aside>
+    <button class="col-toggle" id="tg-rail" data-col="rail" aria-label="Rail"></button>
+    <button class="col-toggle" id="tg-panel" data-col="panel" aria-label="Panel"></button>
   </div>
 </main>
 
@@ -1332,20 +1340,38 @@ function renderLegend(){
 /* ---------------- home ---------------- */
 function renderHome(){
   const grid=$("#map-grid"); grid.innerHTML="";
+  const db=(state.db&&state.db.maps)||{};
+  let totL=0,totE=0,live=0;
   MAPS.forEach(m=>{
+    const md=db[m.id]||{lineups:[],executes:[]};
+    const L=md.lineups||[],E=md.executes||[];
+    totL+=L.length;totE+=E.length;if(L.length)live++;
+    // in-game photo behind the logo (first picture of the map's lineups)
+    let photo="";
+    for(const l of L){const im=(l.media||[]).filter(x=>/\.(webp|png|jpe?g|gif)$/i.test(x.url||""));if(im.length){photo=im[im.length-1].url;break;}}
+    const bars=Object.entries(TYPES).map(([k,ty])=>{const n=L.filter(l=>l.type===k).length;
+      return `<i style="--c:${ty.color};height:${n?Math.min(34,6+n*2):3}px" title="${ty.label} : ${n}"></i>`;}).join("");
     const card=document.createElement("button");
-    card.className="map-card";
-    card.innerHTML=`<div class="map-card-thumb"><img src="logos/${m.id}.webp" alt="${esc(m.name)}" loading="lazy"></div>
-      <div class="map-card-body"><span class="map-card-name">${m.name}</span></div>`;
-    const img=card.querySelector("img");
+    card.className="map-card"+(L.length?"":" soon");
+    card.innerHTML=`${photo?`<span class="mc-photo" style="background-image:url('${esc(photo)}')"></span>`:""}
+      <span class="mc-logo"><img src="logos/${m.id}.webp" alt="${esc(m.name)}" loading="lazy"></span>
+      <span class="mc-foot">
+        <span class="mc-txt"><span class="map-card-name">${m.name}</span>
+          <span class="map-card-count">${L.length?`<b>${L.length}</b> lineups · <b>${E.length}</b> executes`:(LANG==="en"?"Coming soon":"Bientôt")}</span></span>
+        <span class="mc-bars">${bars}</span>
+      </span>
+      <span class="mc-go">${LANG==="en"?"Open":"Ouvrir"} →</span>`;
+    const img=card.querySelector(".mc-logo img");
     let fellBack=false;
     img.onerror=()=>{
-      if(!fellBack){fellBack=true;img.src=`maps/${m.id}.png`;img.parentElement.classList.add("is-radar");}
-      else{img.onerror=null;img.src=placeholderRadar(m.name);}
+      if(!fellBack){fellBack=true;img.src=`maps/${m.id}.png`;card.classList.add("is-radar");}
+      else{img.onerror=null;img.style.display="none";}
     };
     card.addEventListener("click",()=>openMap(m.id));
     grid.appendChild(card);
   });
+  const st=$("#home-stats");
+  if(st)st.innerHTML=`<div><b>${totL}</b><span>Lineups</span></div><div><b>${totE}</b><span>Executes</span></div><div><b>${live}</b><span>Maps</span></div>`;
   qtRenderHomeFavs();
 }
 
@@ -1407,7 +1433,7 @@ function renderRail(){
           ${ex.description?`<span class="xdesc">${esc(ex.description)}</span>`:""}
           <span class="xmeta">${ex.items.length} ${esc(t("utils"))}</span>
         </button>`).join("")
-      : `<div class="rail-empty">${esc(t("noExecs"))}</div>`}</div>${instaHtml}`;
+      : `<div class="rail-empty">${esc(t("noExecs"))}</div>`}</div>${instaHtml}${railLineupsHTML()}`;
   } else {
     const groups={};
     visibleStrats().forEach(s=>{const z=s.zone||"—";(groups[z]=groups[z]||[]).push(s);});
@@ -1461,11 +1487,34 @@ function renderRail(){
     state.selectedStrat=(state.selectedStrat===b.dataset.strat)?null:b.dataset.strat;state.stratExpand=new Set();
     renderAll();
   }));
+  rail.querySelectorAll("[data-lu]").forEach(b=>b.addEventListener("click",()=>{
+    const id=b.dataset.lu;
+    state.activeExec=null;state.activeInsta=null;
+    if(state.openIds.includes(id))state.openIds=state.openIds.filter(x=>x!==id);
+    else state.openIds.push(id);
+    renderAll();
+  }));
   rail.querySelectorAll("[data-insta]").forEach(b=>b.addEventListener("click",()=>{
     state.activeInsta=(state.activeInsta===b.dataset.insta)?null:b.dataset.insta;
     state.openIds=[];state.activeExec=null;
     renderAll();
   }));
+}
+
+/* Left rail: every visible lineup, grouped by where it lands (target) */
+function railLineupsHTML(){
+  const ls=visibleLineups();
+  const groups={};
+  ls.forEach(l=>{const g=(l.target||l.name||"—").trim();(groups[g]=groups[g]||[]).push(l);});
+  const order=Object.keys(groups).sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:"base"}));
+  return `<div class="rail-box rail-lus"><div class="rail-h">Lineups <span class="rail-n">${ls.length}</span></div>${
+    order.length?order.map(g=>`<div class="lu-grp">${esc(g)}</div>${groups[g].map(l=>`
+      <button class="lu-row ${state.openIds.includes(l.id)?"on":""}" data-lu="${esc(l.id)}">
+        <span class="ic" style="color:${TYPES[l.type]?TYPES[l.type].color:"#888"}">${ICONS[l.type]||""}</span>
+        <span class="nm">${esc(l.name)}</span>
+        <span class="vr">${esc(l.variant||l.side)}</span>
+      </button>`).join("")}`).join("")
+    :`<div class="rail-empty">${LANG==="en"?"No lineup matches the filters":"Aucune lineup avec ces filtres"}</div>`}</div>`;
 }
 
 /* ---------------- markers ---------------- */
@@ -3501,5 +3550,6 @@ document.addEventListener("keydown",e=>{
 })();
 
 </script>
+<script src="layout.js"></script>
 </body>
 </html>
