@@ -259,6 +259,7 @@ svg.traj{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;ov
 .tk-note{font-family:var(--mono);font-size:10.5px;color:var(--mut);margin-left:2px}
 .tk-sm .tk-note{font-size:10px}
 .tech-preview{margin-top:8px;min-height:32px}
+.tech-pick{display:flex;flex-direction:column;gap:6px}
 .tech-preview:empty{display:none}
 
 /* legend (bottom-right) */
@@ -622,6 +623,23 @@ function parseTech(str){
   }
   return {tokens,note};
 }
+/* Editor technique picker: technique string <-> {move,click,jump,note} */
+const TECH_PICK_MOVE=[["stand","Stationary","Immobile",""],["walk","Walking","Marcher","Walk"],["run","Running","Courir","Running"],["w","W","W","W"],["crouch","Crouched","Accroupi","Crouch"]];
+const TECH_PICK_CLICK=[["left","Left click","Clic gauche"],["lr","Left + right","Clic G+D"],["right","Right click","Clic droit"]];
+function techPickState(str){
+  const {tokens,note}=parseTech(str||"");
+  const ids=new Set(tokens.map(t=>t.id));
+  const move=TECH_PICK_MOVE.map(m=>m[0]).find(id=>id!=="stand"&&ids.has(id))||"stand";
+  const click=ids.has("lr")?"lr":ids.has("right")?"right":"left";
+  return {move,click,jump:ids.has("jump"),note:note||""};
+}
+function techPickString(st){
+  const mv=(TECH_PICK_MOVE.find(m=>m[0]===st.move)||[])[3]||"";
+  const ck=st.click==="lr"?"Left and right click":st.click==="right"?"Right click":(st.jump?"":"Throw");
+  let out=[mv,ck,st.jump?"Jumpthrow":""].filter(Boolean).join(" + ");
+  if(st.note)out+=` (${st.note})`;
+  return out;
+}
 function techIconsHTML(str,size="md"){
   try{
     const {tokens,note}=parseTech(str);
@@ -677,6 +695,7 @@ en:{
   position:"Position on the map",
   placeImpact:"◆ Place impact",placeThrow:"＋ Place throw",placePoint:"◎ Place zone on map",
   posHint:"Tip: you can also drag the points directly on the map.",
+  techPickHint:"Click the buttons, or type it yourself. Add details in (parentheses), e.g. (until light).",
   desc:"Description",visualsLabel:"How to (images, GIFs or videos)",
   addVisual:"+ Add a visual",addTip:"+ Add a tip",
   mediaHint:"Put files in the media/ folder of your site (e.g. media/mirage/smoke.gif) or paste a direct link. GIF and MP4 both work — MP4 can be paused & scrubbed.",
@@ -717,7 +736,8 @@ en:{
   owner:"GitHub username",repo:"Repository name",branch:"Branch",token:"Personal access token",
   tokenHint:"github.com → Settings → Developer settings → Fine-grained tokens → generate one with access to this repo and “Contents: Read and write”. It is stored only in this browser.",
   pubBtn:"Publish now",pubSave:"Save & publish",
-  pubOk:"Published! Live in ~1 minute.",pubErr:"Publish failed: ",
+  pubOk:"Published! Live in ~1 minute.",
+  conflictT:"Site changed elsewhere",conflictM:"data.json was modified from another browser or device since you opened this page. Publishing now will overwrite those changes. Publish anyway?",pubErr:"Publish failed: ",
   step:"Step",
   legend:"Legend",legendGren:"Grenades",legendTech:"Throw technique",
   uploadBtn:"⤴ Upload file",uploading:"Uploading…",uploadOk:"Uploaded",uploadFail:"Upload failed: ",
@@ -762,6 +782,7 @@ fr:{
   position:"Position sur la map",
   placeImpact:"◆ Placer l'impact",placeThrow:"＋ Placer le lancer",placePoint:"◎ Placer la zone",
   posHint:"Astuce : tu peux aussi faire glisser les points directement sur la map.",
+  techPickHint:"Clique sur les boutons, ou écris-la toi-même. Ajoute une précision entre (parenthèses), ex. (jusqu'à la lumière).",
   desc:"Description",visualsLabel:"How to (images, GIFs ou vidéos)",
   addVisual:"+ Ajouter un visuel",addTip:"+ Ajouter un tip",
   mediaHint:"Mets tes fichiers dans le dossier media/ du site (ex. media/mirage/smoke.gif) ou colle un lien direct. GIF et MP4 marchent — le MP4 peut être mis en pause et rembobiné.",
@@ -802,7 +823,8 @@ fr:{
   owner:"Pseudo GitHub",repo:"Nom du dépôt",branch:"Branche",token:"Personal access token",
   tokenHint:"github.com → Settings → Developer settings → Fine-grained tokens → crée un token avec accès à ce dépôt et « Contents : Read and write ». Il reste uniquement dans ce navigateur.",
   pubBtn:"Publier maintenant",pubSave:"Enregistrer & publier",
-  pubOk:"Publié ! En ligne dans ~1 minute.",pubErr:"Échec de la publication : ",
+  pubOk:"Publié ! En ligne dans ~1 minute.",
+  conflictT:"Le site a changé ailleurs",conflictM:"data.json a été modifié depuis un autre navigateur ou appareil depuis que tu as ouvert cette page. Publier maintenant va écraser ces changements. Publier quand même ?",pubErr:"Échec de la publication : ",
   step:"Étape",
   legend:"Légende",legendGren:"Grenades",legendTech:"Technique de lancer",
   uploadBtn:"⤴ Importer un fichier",uploading:"Envoi en cours…",uploadOk:"Importé",uploadFail:"Échec de l'envoi : ",
@@ -830,6 +852,7 @@ const t=(k)=>I18N[LANG][k] ?? I18N.en[k] ?? k;
 const STORE_KEY="cs2lineups_v3";
 const SNAP_KEY="cs2lineups_published_snapshot";
 const GH_KEY="cs2lineups_gh";
+const PUBAT_KEY="cs2lineups_published_at";
 const $=(s)=>document.querySelector(s);
 const $$=(s)=>Array.from(document.querySelectorAll(s));
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():"id-"+Date.now()+"-"+Math.random().toString(36).slice(2,8));
@@ -927,21 +950,27 @@ function mapData(){
     const raw=localStorage.getItem(STORE_KEY);
     if(raw){
       const localDb=migrate(JSON.parse(raw));
-      // Count total lineups in each source
-      let localN=0, fileN=0;
-      for(const m of Object.values(localDb.maps)) localN+=m.lineups.length;
-      for(const m of Object.values(state.db.maps))  fileN+=m.lineups.length;
-      if(localN>=fileN){
-        // localStorage is up-to-date or has user edits on top → use it
+      if(localStorage.getItem(SNAP_KEY)!==raw){
+        // Unpublished edits in this browser → keep them (never drop them silently)
         state.db=localDb; state.usingLocal=true;
       } else {
-        // localStorage is stale (old demo data) → discard silently
-        localStorage.removeItem(STORE_KEY);
-        localStorage.removeItem(SNAP_KEY);
-        console.info("[cs2] Stale localStorage cleared — using data.json ("+fileN+" lineups)");
+        // Nothing unpublished: the local copy is only a cache of the last publish.
+        // Prefer data.json (it may have been updated from another device), except
+        // right after a publish, while GitHub Pages may still serve the old file.
+        const pubAt=+localStorage.getItem(PUBAT_KEY)||0;
+        const fileStr=JSON.stringify(state.db);
+        const recent=Date.now()-pubAt<10*60*1000;
+        if(recent&&fileStr!==JSON.stringify(localDb)){
+          state.db=localDb; state.usingLocal=true;
+        } else {
+          localStorage.removeItem(STORE_KEY);
+          localStorage.removeItem(SNAP_KEY);
+        }
       }
     }
   }catch(e){console.warn("invalid local data",e);}
+  // Remember what the site's data looked like, to detect changes made elsewhere before publishing
+  if(!state.usingLocal){try{localStorage.setItem(SNAP_KEY,JSON.stringify(state.db));}catch(e){}}
   bindGlobal();
   renderChrome();
   routeFromHash();
@@ -1072,19 +1101,37 @@ async function publish(){
   if(!cfg||!cfg.token||!cfg.owner||!cfg.repo){openPublishModal();return;}
   await doPublish(cfg);
 }
-async function doPublish(cfg){
+async function doPublish(cfg,force){
   const url=`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/data.json`;
   const headers={"Authorization":`Bearer ${cfg.token}`,"Accept":"application/vnd.github+json"};
   try{
     let sha=null;
     const g=await fetch(`${url}?ref=${encodeURIComponent(cfg.branch)}`,{headers,cache:"no-store"});
-    if(g.ok){sha=(await g.json()).sha;}
+    if(g.ok){
+      const remote=await g.json(); sha=remote.sha;
+      // Safety: was data.json changed elsewhere (another PC, phone…) since this browser loaded it?
+      if(!force&&remote.content){
+        try{
+          const remoteStr=JSON.stringify(migrate(JSON.parse(decodeURIComponent(escape(atob(remote.content.replace(/\s/g,"")))))));
+          const base=localStorage.getItem(SNAP_KEY);
+          const baseStr=base?JSON.stringify(migrate(JSON.parse(base))):null;
+          if(baseStr&&remoteStr!==baseStr&&remoteStr!==JSON.stringify(state.db)){
+            showModal({title:t("conflictT"),html:esc(t("conflictM")),buttons:[
+              {label:t("cancel"),cls:"btn"},
+              {label:t("publishBtn"),cls:"btn btn-danger",onClick:()=>doPublish(cfg,true)},
+            ]});
+            return;
+          }
+        }catch(e){console.warn("[cs2] remote compare failed",e);}
+      }
+    }
     const content=btoa(unescape(encodeURIComponent(JSON.stringify(state.db,null,2))));
     const body={message:"Update lineups via site editor",content,branch:cfg.branch};
     if(sha) body.sha=sha;
     const p=await fetch(url,{method:"PUT",headers,body:JSON.stringify(body)});
     if(!p.ok){const err=await p.json().catch(()=>({}));throw new Error(err.message||p.status);}
     localStorage.setItem(SNAP_KEY,localStorage.getItem(STORE_KEY)||JSON.stringify(state.db));
+    localStorage.setItem(PUBAT_KEY,String(Date.now()));
     updateLocalbar();
     toast(t("pubOk"));
   }catch(e){ toast(t("pubErr")+e.message); }
@@ -2351,7 +2398,13 @@ function renderLineupForm(panel,md){
       </div>
 
       <label class="f-label">${esc(t("technique"))}</label>
-      <input id="f-tech" value="${esc(l.technique)}" placeholder="Jumpthrow / W + Jumpthrow / Throw…">
+      ${(()=>{const st=techPickState(l.technique);const fr=LANG==="fr";return `<div class="tech-pick" id="f-tech-pick">
+        <div class="seg" data-k="jump"><button data-v="1" class="${st.jump?"on":""}">Jumpthrow</button><button data-v="0" class="${st.jump?"":"on"}">${fr?"Sans jump":"No jump"}</button></div>
+        <div class="seg" data-k="move">${TECH_PICK_MOVE.map(m=>`<button data-v="${m[0]}" class="${st.move===m[0]?"on":""}">${esc(fr?m[2]:m[1])}</button>`).join("")}</div>
+        <div class="seg" data-k="click">${TECH_PICK_CLICK.map(c=>`<button data-v="${c[0]}" class="${st.click===c[0]?"on":""}">${esc(fr?c[2]:c[1])}</button>`).join("")}</div>
+      </div>`;})()}
+      <input id="f-tech" value="${esc(l.technique)}" placeholder="Jumpthrow / W + Jumpthrow / Throw…" style="margin-top:8px">
+      <div class="f-hint">${esc(t("techPickHint"))}</div>
       <div class="tech-preview" id="f-tech-preview">${techIconsHTML(l.technique)}</div>
 
       <label class="f-label">${esc(t("position"))}</label>
@@ -2401,7 +2454,22 @@ function renderLineupForm(panel,md){
   $("#f-done").addEventListener("click",()=>{commit();state.editingId=null;state.placing=null;$("#mapwrap").classList.remove("placing");toast(t("tLineupSaved"));renderAll();});
   $("#f-del").addEventListener("click",()=>confirmBox(t("delLineupT"),`« ${l.name} » — ${t("delLineupM")}`,()=>deleteLineup(l.id)));
   ["#f-name","#f-target","#f-variant","#f-cluster","#f-tech","#f-desc"].forEach(s=>$(s).addEventListener("change",commit));
-  $("#f-tech").addEventListener("input",e=>{const pv=$("#f-tech-preview");if(pv)pv.innerHTML=techIconsHTML(e.target.value);});
+  $("#f-tech").addEventListener("input",e=>{const pv=$("#f-tech-preview");if(pv)pv.innerHTML=techIconsHTML(e.target.value);
+    const st=techPickState(e.target.value);
+    $$("#f-tech-pick .seg").forEach(sg=>sg.querySelectorAll("button").forEach(x=>{
+      const k=sg.dataset.k;x.classList.toggle("on",k==="jump"?(x.dataset.v==="1")===st.jump:x.dataset.v===st[k]);}));
+  });
+  $("#f-tech-pick").addEventListener("click",e=>{
+    const b=e.target.closest("button");if(!b)return;
+    const k=b.closest(".seg").dataset.k;
+    const st=techPickState($("#f-tech").value);
+    st[k]=k==="jump"?b.dataset.v==="1":b.dataset.v;
+    const str=techPickString(st);
+    $("#f-tech").value=str;
+    b.closest(".seg").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    const pv=$("#f-tech-preview");if(pv)pv.innerHTML=techIconsHTML(str);
+    commit();
+  });
   $("#f-type").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;l.type=b.dataset.v;commit();renderAll();});
   $("#f-side").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;l.side=b.dataset.v;commit();renderAll();});
   $("#f-place-land").addEventListener("click",()=>togglePlacing("land"));
