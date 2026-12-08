@@ -1,0 +1,67 @@
+/* ============ IMMERSIVE AIM (training add-on, see aim.js) ============ */
+body.aimv-open{overflow:hidden}
+.aimv{position:fixed;inset:0;z-index:9999;background:#07090c;cursor:crosshair;user-select:none;-webkit-user-select:none;touch-action:none}
+.aimv.locked{cursor:none}
+.aimv canvas{position:absolute;inset:0;display:block}
+.aimv-vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+/* CS-style crosshair, always at the centre of the screen */
+.aimv-x{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.aimv-x i{position:absolute;background:#4dff6a;box-shadow:0 0 0 1px rgba(0,0,0,.75)}
+.aimv-x i:nth-child(1){left:3px;top:-1px;width:8px;height:2px}
+.aimv-x i:nth-child(2){left:-11px;top:-1px;width:8px;height:2px}
+.aimv-x i:nth-child(3){left:-1px;top:3px;width:2px;height:8px}
+.aimv-x i:nth-child(4){left:-1px;top:-11px;width:2px;height:8px}
+.aimv.done .aimv-x{display:none}
+.aimv-hud{position:absolute;left:16px;top:14px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.aimv-name{display:flex;align-items:center;gap:8px;font-family:var(--disp,sans-serif);font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 1px 3px #000;
+  background:rgba(7,9,12,.6);border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:7px 12px;backdrop-filter:blur(6px)}
+.aimv-name svg{width:16px;height:16px}
+.aimv-name small{font-family:var(--mono,monospace);font-weight:400;font-size:11.5px;letter-spacing:0;text-transform:none;color:#aab4c2;margin-left:4px}
+.aimv-radar{position:relative;width:170px;aspect-ratio:1;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.14);background:rgba(7,9,12,.7)}
+.aimv-radar img,.aimv-radar svg{position:absolute;inset:0;width:100%;height:100%}
+.aimv-radar img{opacity:.85}
+.aimv-radar span{position:absolute;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%)}
+.aimv-radar .me{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+.aimv-close{position:absolute;right:14px;top:12px;width:36px;height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(7,9,12,.6);color:#fff;font-size:15px;cursor:pointer}
+.aimv-hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-family:var(--mono,monospace);font-size:12px;color:#c8d0da;background:rgba(7,9,12,.6);padding:6px 12px;border-radius:999px;white-space:nowrap;pointer-events:none}
+.aimv-sens{position:absolute;right:14px;bottom:14px;display:flex;align-items:center;gap:8px;font-family:var(--mono,monospace);font-size:11.5px;color:#c8d0da;background:rgba(7,9,12,.6);padding:6px 10px;border-radius:8px;cursor:default}
+.aimv-sens input{width:110px;vertical-align:middle;accent-color:#F0A33C}
+.aimv.locked .aimv-sens,.aimv.locked .aimv-close{opacity:.35}
+.aimv-shoot{display:none;position:absolute;left:50%;bottom:60px;transform:translateX(-50%);padding:14px 26px;border-radius:999px;border:0;background:#F0A33C;color:#1A1206;font-family:var(--disp,sans-serif);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:15px}
+.aimv.touch .aimv-shoot{display:block}
+.aimv.touch .aimv-hint,.aimv.done .aimv-shoot,.aimv.done .aimv-hint{display:none}
+.aimv-start{display:none;position:absolute;inset:0;align-items:center;justify-content:center;background:rgba(7,9,12,.45);pointer-events:none}
+.aimv.paused .aimv-start{display:flex}
+.aimv-start div{display:flex;flex-direction:column;align-items:center;gap:8px;background:rgba(7,9,12,.82);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:18px 26px;text-align:center}
+.aimv-start b{font-family:var(--disp,sans-serif);font-size:20px;letter-spacing:.06em;text-transform:uppercase;color:#fff}
+.aimv-start span{font-family:var(--mono,monospace);font-size:12px;color:#aab4c2}
+.aimv-res{position:absolute;left:50%;bottom:26px;transform:translateX(-50%)}
+.aimv-card{background:rgba(10,13,18,.9);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:14px 20px;text-align:center;min-width:280px;backdrop-filter:blur(8px);animation:aimvIn .25s ease-out}
+.aimv-card .v{font-family:var(--disp,sans-serif);font-weight:700;font-size:22px;letter-spacing:.05em;text-transform:uppercase}
+.aimv-card.ok .v{color:#3ddc84}.aimv-card.mid .v{color:#f5b83d}.aimv-card.ko .v{color:#ff5a5a}
+.aimv-card .e{font-family:var(--mono,monospace);font-size:13px;color:#aab4c2;margin:2px 0 12px}
+.aimv-card .e b{color:#fff}
+.aimv-card .a{display:flex;gap:8px;justify-content:center}
+@keyframes aimvIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.aimv-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.aimv-load span{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#F0A33C;animation:aimvSpin .8s linear infinite;color:#fff;text-align:center}
+@keyframes aimvSpin{to{transform:rotate(360deg)}}
+
+/* card inside the training page */
+.aim-im{display:flex;flex-direction:column;gap:8px}
+.aim-go{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:18px 18px;border-radius:var(--r,10px);border:1px solid var(--t,#F0A33C);
+  background:linear-gradient(135deg,rgba(240,163,60,.16),rgba(240,163,60,.04));color:var(--ink,#fff);cursor:pointer;transition:transform .1s,background .15s}
+.aim-go:hover{transform:translateY(-1px);background:linear-gradient(135deg,rgba(240,163,60,.24),rgba(240,163,60,.08))}
+.aim-go .ic{font-size:28px}
+.aim-go b{display:block;font-family:var(--disp,sans-serif);font-size:17px;letter-spacing:.06em;text-transform:uppercase}
+.aim-go small{display:block;color:var(--mut,#8E9AAB);font-size:12.5px;margin-top:2px}
+.aim-go kbd{margin-left:auto;font-family:var(--mono,monospace);font-size:12px;border:1px solid var(--line,#333);border-radius:5px;padding:2px 7px;color:var(--mut,#8E9AAB)}
+.aim-classic{align-self:flex-start;background:none;border:0;color:var(--mut,#8E9AAB);font-size:12px;text-decoration:underline;cursor:pointer;padding:2px 0;margin-top:6px}
+.aim-score{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:var(--r,10px);border:1px solid var(--line,#333);background:var(--bg1,#11161E)}
+.aim-score span{font-family:var(--mono,monospace);font-size:12px;color:var(--mut,#8E9AAB)}
+.aim-score b{font-family:var(--disp,sans-serif);font-size:18px;letter-spacing:.05em;text-transform:uppercase}
+.aim-score em{font-style:normal;font-family:var(--mono,monospace);font-size:13px;color:var(--ink,#fff)}
+.aim-score.ok{border-color:rgba(61,220,132,.5)}.aim-score.ok b{color:#3ddc84}
+.aim-score.mid{border-color:rgba(245,184,61,.5)}.aim-score.mid b{color:#f5b83d}
+.aim-score.ko{border-color:rgba(255,90,90,.5)}.aim-score.ko b{color:#ff5a5a}
+.aimv.nolock{cursor:grab}.aimv.nolock:active{cursor:grabbing}
