@@ -1,0 +1,43 @@
+/* ============================================================
+   CS2 LINEUPS — quick tools (search, favourites, links, setpos)
+   ============================================================ */
+
+/* header search */
+.qt-wrap{position:relative;flex:0 1 320px;min-width:140px}
+#qt-search{height:34px;padding:6px 12px;font-size:13px;background:var(--bg1)}
+#qt-results{display:none;position:absolute;top:calc(100% + 6px);left:0;width:min(420px,92vw);max-height:min(70vh,520px);overflow-y:auto;
+  background:var(--bg1);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 18px 40px rgba(0,0,0,.55);padding:6px;z-index:60}
+#qt-results.show{display:block}
+.qt-h{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--mut);padding:6px 8px 4px}
+.qt-none{padding:10px;color:var(--mut);font-size:13px}
+
+/* result / favourite row (search, rail, home) */
+.qt-row{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 9px;border-radius:7px;border:1px solid transparent}
+.qt-row:hover,.qt-row.sel{background:var(--bg3);border-color:var(--line)}
+.rail-box .qt-row{background:var(--bg2);border-color:var(--line-soft)}
+.rail-box .qt-row + .qt-row{margin-top:6px}
+.rail-box .qt-row:hover{border-color:#46556B}
+.qt-ic{width:16px;height:16px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:13px}
+.qt-ic svg{width:16px;height:16px}
+.qt-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.qt-nm{font-family:var(--disp);font-weight:600;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qt-sub{font-family:var(--mono);font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qt-fav{color:var(--flash);font-size:12px}
+
+/* buttons on cards */
+.qt-star{font-size:15px}
+.qt-star.on{color:var(--flash)}
+.qt-link{font-size:12px}
+.qt-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.qt-setpos{font-family:var(--mono);text-transform:none;letter-spacing:0}
+
+/* home favourites */
+#home-favs{margin-top:30px}
+.qt-favgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.qt-favgrid .qt-row{background:var(--bg1);border-color:var(--line)}
+.qt-favgrid .qt-row:hover{border-color:var(--t)}
+
+@media (max-width:700px){
+  .qt-wrap{flex:1 1 auto}
+  #qt-results{position:fixed;left:8px;right:8px;width:auto;top:60px}
+}

@@ -4,9 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CS2 Lineups</title>
+<script>
+/* Téléphone → version mobile (mobile.html), en gardant le lien (#map/lineup/…).
+   « Version bureau » sur le mobile ajoute ?desktop=1 : on reste ici pour la session. */
+(function(){try{
+  var q=new URLSearchParams(location.search);
+  if(q.has("desktop")){sessionStorage.setItem("cs2_desktop","1");return;}
+  if(sessionStorage.getItem("cs2_desktop"))return;
+  if(matchMedia("(max-width: 820px) and (pointer: coarse)").matches)location.replace("mobile.html"+location.hash);
+}catch(e){}})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="quick.css">
 <style>
 /* ============================================================
    CS2 LINEUPS — tokens
@@ -603,6 +614,7 @@ body.training #train{display:block}
   <div class="legend-body" id="legend-body"></div>
 </div>
 
+<script src="quick.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -971,6 +983,7 @@ function normLineup(l){
     throw:{x:num(l.throw?.x,50),y:num(l.throw?.y,60)},
     media:Array.isArray(l.media)?l.media.filter(m=>m&&m.url).map(m=>({url:m.url,label:m.label||""})):[],
     tips:Array.isArray(l.tips)?l.tips.filter(Boolean):[],
+    setpos:typeof l.setpos==="string"?l.setpos.trim():"",
   };
 }
 function normExec(e){
@@ -1221,8 +1234,12 @@ function routeFromHash(){
   const h=location.hash.replace("#","");
   if(h==="train"||h.startsWith("train/")){openTraining(h.split("/")[1],false);return;}
   hideTraining();
-  const m=MAPS.find(x=>x.id===h);
-  if(m) openMap(m.id,false); else showHome(false);
+  // "#mirage" opens a map; "#mirage/lineup/<id>" or "#mirage/exec/<id>" opens one item (direct link)
+  const [mapId,kind,...rest]=decodeURIComponent(h).split("/");
+  const m=MAPS.find(x=>x.id===mapId);
+  if(!m){showHome(false);return;}
+  openMap(m.id,false);
+  if(kind&&rest.length)qtOpenDeep(kind,rest.join("/"));
 }
 window.addEventListener("hashchange",routeFromHash);
 
@@ -1275,6 +1292,7 @@ function renderChrome(){
   $("#btn-edit").textContent=state.editMode?t("doneEdit"):t("editor");
   $("#btn-edit").classList.toggle("btn-amber",state.editMode);
   $("#lb-txt").textContent=t("localTxt");
+  if($("#qt-search"))$("#qt-search").placeholder=qt("searchPh");
   $("#lb-publish").textContent=t("publishBtn");
   $("#lb-export").textContent=t("exportBtn");
   $("#lb-discard").textContent=t("discard");
@@ -1328,6 +1346,7 @@ function renderHome(){
     card.addEventListener("click",()=>openMap(m.id));
     grid.appendChild(card);
   });
+  qtRenderHomeFavs();
 }
 
 /* ============================================================
@@ -1414,6 +1433,7 @@ function renderRail(){
       <div class="fgrid">${state.viewMode==="lineups"?typeBtns:""}</div>
       <div class="fgrid fgrid-sides">${sideBtns}</div>
     </div>
+    ${state.viewMode==="lineups"?qtRailFavsHTML():""}
     ${listHtml}`;
 
   rail.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{
@@ -1964,6 +1984,7 @@ function renderPanel(){
           <h2 class="dr-title">${esc(ex.name)}</h2>
           <div class="badges">
             <span class="badge side-${ex.side}">${ex.side}</span>
+            ${qtStarBtn(ex.id)}${qtLinkBtn(state.map,"exec",ex.id)}
           </div>
           ${hasMedia?`<div class="media-grid" style="margin-top:14px">${ex.media.map(m=>mediaHTML(m)).join("")}</div>`:`<div class="exec-novideo">${esc(t("noVideo"))}</div>`}
           ${ex.description?`<p class="dr-desc">${esc(ex.description)}</p>`:""}
@@ -2033,12 +2054,14 @@ function lineupCardHTML(l){
       <span class="ic" style="color:${TYPES[l.type].color}">${ICONS[l.type]}</span>
       <span class="lcard-name">${esc(l.name)}</span>
       <span class="sidedot ${l.side}">${l.side}</span>
+      ${l._isInsta?"":qtStarBtn(l.id)+qtLinkBtn(state.map,"lineup",l.id)}
       <button class="icon-btn lcard-toggle" title="Reduce">${collapsed?"▸":"▾"}</button>
       <button class="icon-btn lcard-close" title="${esc(t("close"))}">✕</button>
     </div>
     <div class="lcard-body">
       ${tabsHTML}
       ${l.technique?`<div class="lcard-tech">${techIconsHTML(l.technique)}</div>`:""}
+      ${l.setpos?`<div class="qt-acts">${qtSetposBtn(l)}</div>`:""}
       ${l.description?`<p class="dr-desc" style="margin-top:8px;font-size:13px">${esc(l.description)}</p>`:""}
       ${l.media.length?`<div class="media-grid" style="margin-top:10px">${l.media.map(m=>mediaHTML(m)).join("")}</div>`:""}
       ${l.tips.length?`<ul class="tips" style="margin-top:10px">${l.tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
@@ -2490,6 +2513,10 @@ function renderLineupForm(panel,md){
       <div class="f-hint">${esc(t("techPickHint"))}</div>
       <div class="tech-preview" id="f-tech-preview">${techIconsHTML(l.technique)}</div>
 
+      <label class="f-label">${esc(qt("setposLbl"))}</label>
+      <input id="f-setpos" value="${esc(l.setpos||"")}" placeholder="setpos x y z;setang p y 0" style="font-family:var(--mono);font-size:12px">
+      <div class="f-hint">${esc(qt("setposHint"))}</div>
+
       <label class="f-label">${esc(t("position"))}</label>
       <div class="place-btns">
         <button class="btn btn-sm ${state.placing==="land"?"arming":""}" id="f-place-land">${esc(t("placeImpact"))}</button>
@@ -2528,6 +2555,7 @@ function renderLineupForm(panel,md){
     l.variant=$("#f-variant").value.trim();
     l.cluster=$("#f-cluster").value.trim();
     l.technique=$("#f-tech").value.trim();
+    l.setpos=qtNormSetpos($("#f-setpos").value);
     l.description=$("#f-desc").value;
     l.media=$$("#f-media .sub-row").map(r=>({url:r.querySelector(".m-url").value.trim(),label:r.querySelector(".m-cap").value.trim()})).filter(m=>m.url);
     l.tips=$$("#f-tips .sub-row").map(r=>r.querySelector(".t-txt").value.trim()).filter(Boolean);
@@ -2536,7 +2564,7 @@ function renderLineupForm(panel,md){
   $("#ed-back").addEventListener("click",()=>{commit();state.editingId=null;state.placing=null;$("#mapwrap").classList.remove("placing");renderAll();});
   $("#f-done").addEventListener("click",()=>{commit();state.editingId=null;state.placing=null;$("#mapwrap").classList.remove("placing");toast(t("tLineupSaved"));renderAll();});
   $("#f-del").addEventListener("click",()=>confirmBox(t("delLineupT"),`« ${l.name} » — ${t("delLineupM")}`,()=>deleteLineup(l.id)));
-  ["#f-name","#f-target","#f-variant","#f-cluster","#f-tech","#f-desc"].forEach(s=>$(s).addEventListener("change",commit));
+  ["#f-name","#f-target","#f-variant","#f-cluster","#f-tech","#f-setpos","#f-desc"].forEach(s=>$(s).addEventListener("change",commit));
   $("#f-tech").addEventListener("input",e=>{const pv=$("#f-tech-preview");if(pv)pv.innerHTML=techIconsHTML(e.target.value);
     const st=techPickState(e.target.value);
     $$("#f-tech-pick .seg").forEach(sg=>sg.querySelectorAll("button").forEach(x=>{
