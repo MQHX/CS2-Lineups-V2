@@ -164,7 +164,7 @@ function openViewer(opts){ // opts:{url, hud(html), onDone(result)}
     if(e.pointerType==="mouse"&&!touch&&!V.noLock)return;
     if(e.pointerType==="mouse"&&e.button!==0)return;
     if(e.target.closest("button,.aimv-sens,.aimv-res"))return;
-    drag={x:e.clientX,y:e.clientY,moved:0,mouse:e.pointerType==="mouse"};el.setPointerCapture(e.pointerId);});
+    drag={x:e.clientX,y:e.clientY,moved:0,mouse:e.pointerType==="mouse"};try{el.setPointerCapture(e.pointerId);}catch(_){}});
   el.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);
     look(-dx,-dy,e.shiftKey);drag.x=e.clientX;drag.y=e.clientY;});
   el.addEventListener("pointerup",()=>{
