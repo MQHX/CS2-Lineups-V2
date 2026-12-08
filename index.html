@@ -524,6 +524,7 @@ body.training #train{display:block}
 @media (max-width:480px){.tr-opts{grid-template-columns:1fr}}
 @media (max-width:640px){.tr-btn-lbl{display:none}}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 
@@ -545,8 +546,13 @@ body.training #train{display:block}
 </div>
 
 <main id="home">
-  <h1 class="home-title" id="home-title">CS2 Playbook</h1>
-  <p class="home-sub" id="home-sub">made by max</p>
+  <div class="home-head">
+    <div>
+      <h1 class="home-title" id="home-title">CS2 Playbook</h1>
+      <p class="home-sub" id="home-sub">made by max</p>
+    </div>
+    <div class="home-stats" id="home-stats"></div>
+  </div>
   <div class="map-grid" id="map-grid"></div>
 </main>
 
@@ -575,6 +581,8 @@ body.training #train{display:block}
     </div>
 
     <aside class="panel" id="panel"></aside>
+    <button class="col-toggle" id="tg-rail" data-col="rail" aria-label="Rail"></button>
+    <button class="col-toggle" id="tg-panel" data-col="panel" aria-label="Panel"></button>
   </div>
 </main>
 
@@ -962,7 +970,7 @@ function migrate(data){
   if(!data||typeof data!=="object"||!data.maps) return db;
   for(const [mid,md] of Object.entries(data.maps)){
     db.maps[mid]={
-      lineups:Array.isArray(md.lineups)?md.lineups.map(normLineup):[],
+      lineups:Array.isArray(md.lineups)?md.lineups.map(l=>normLineup(l,mid)):[],
       executes:Array.isArray(md.executes)?md.executes.map(normExec):[],
       strats:Array.isArray(md.strats)?md.strats.map(normStrat):[],
       instas:Array.isArray(md.instas)?md.instas.map(normInsta):[],
@@ -971,8 +979,19 @@ function migrate(data){
   }
   return db;
 }
-function normLineup(l){
+/* Zone (Site A / Mid / Site B…) suggested for lineups saved before the "zone" field existed.
+   Used only when a lineup has no zone yet; the editor can change it. */
+const DEFAULT_ZONES={"mirage":{"palace_smoke_ct":"A","d1fbd90f-7c01-489f-b7b7-f2010fc499a7":"A","6ec845ec-e669-4033-853f-6b47a9c44b33":"A","ticket_smoke":"A","ticket_smoke_2":"A","jungle_smoke":"A","jungle_smoke_3":"A","jungle_smoke_2":"A","palace_smoke":"A","sandwich_molly":"A","stairs_smoke":"A","stairs_smoke_2":"A","stairs_smoke_3":"A","top_con":"A","palace_molly":"A","short_smoke":"Mid","f2b5c6cd-ad55-481a-8d2a-d3a587d79985":"Mid","connector":"Mid","cross_mid":"Mid","mid_pop":"Mid","1cb56b54-18d2-4f25-b664-8765a5d5dd4f":"Mid","5dcb2561-2350-4a15-828d-1eb65f61a2d7":"Mid","0f093c92-bb6e-4eca-a72d-049581e7f183":"B","b_door":"B","b_window":"B","b_short":"B","b_site":"B"},"inferno":{"sandwich_molly":"B","A_retake_molly":"A","arche_smoke":"A","library_smoke":"A","moto_smoke":"A","moto_2":"A","short_smoke":"A","short_2":"A","banana_smoke_1":"B","bb8606ea-e6a1-444b-80fb-8c3d5bba76b2":"B","822c4b36-061e-4b2f-b8a9-c3cbb57a086e":"B","banana_smoke_4":"B","banana_smoke_2":"B","banana_smoke_3":"B","caf5c7c8-ec8f-4f9a-b6cc-1a688c473c1d":"B","456f7d65-2e20-4a07-90aa-98fcf48e9a00":"B","e6b4d0ef-10ff-4558-b1cc-60f79c7dd106":"B","cfd9796e-64d5-4645-b71e-e2bd32a73092":"B","b350b0fa-a121-4885-85cc-902c38f13558":"B","65dee441-624a-4057-ae63-46687e8011dd":"B","b_pop_1":"B","b_pop_2":"B","banana_flash":"B","coffin_smoke":"B","coffin_molly":"B","ct_smoke_1":"B","ct_smoke_2":"B","dark_molly":"B","quad_molly":"B"},"overpass":{"a_flash_1":"A","a_flash_2":"A","bank_smoke":"A","bank_smoke_2":"A","trash_smoke":"A","trash_smoke_2":"A","truck_molly":"A","truck_molly_2":"A","heaven_smoke":"A","heaven_smoke_2":"A","toilet_smoke":"A","fountain_smoke":"A","playground_molly":"A","bsite_smoke":"B","monster_molly":"B","monster_smoke_from_banana":"B","monster_smoke_from_ct":"B","short_smoke_from_ct":"B","short_molly":"B","short_molly_from_banana":"B","2f341449-3be7-42e2-9bfe-7fe170e21a95":"B","b_flash_1":"B","b_flash_2":"B","toxic_molly":"B","abc_smoke":"B"},"nuke":{"a_molly":"A","a_flash":"A","c2c7ae07-c4ca-43ee-a87b-b4f6029064fe":"A","squeaky":"A","main_1":"Outside","outside_1":"Outside","outside_2":"Outside","outside_wide_1":"Outside","outside_wide_2":"Outside"},"ancient":{"ct_from_main":"A","donut_from_main":"A","2a1b79d8-7991-4c7a-8487-c6cffbd15d3d":"A","mid_flash":"Mid","cheetah_smoke":"Mid","ramp_smoke":"B","site_molly":"B","0192a400-da34-4561-9ea4-243d0f1f6550":"B","lane_molly":"B","long":"B","ninja_molly":"B","short":"B"},"dust2":{"ldoor_smoke":"A","cross_smoke":"A","long_smoke":"A","short_smoke_1":"A","short_smoke_2":"A","ct_smoke":"A","mid_pop":"Mid","suicide":"Mid","top_mid":"Mid","door_mid":"Mid","door_mid_2":"Mid","xbox_mid":"Mid","b_exec_1":"B","b_exec_2":"B"},"train":{"main_molly":"A","main_molly_2":"A","main_flash_1":"A","main_flash_2":"A","insta_sandwich":"A","b_pop":"B","con_molly":"B","b_smoke":"B","insta_connector":"B","con_smoke":"B","insta_camera":"B","camera_smoke":"B"}};
+const ZONE_ORDER=["A","Mid","B","Outside"];
+function zoneLabel(z){
+  if(z==="A")return LANG==="en"?"A site":"Site A";
+  if(z==="B")return LANG==="en"?"B site":"Site B";
+  if(!z)return LANG==="en"?"Other":"Autres";
+  return z;
+}
+function normLineup(l,mapId){
   return {
+    zone:typeof l.zone==="string"?l.zone.trim():((DEFAULT_ZONES[mapId||""]||{})[l.id]||""),
     id:l.id||uid(), name:l.name||"Unnamed",
     type:TYPES[l.type]?l.type:"smoke", side:(l.side==="CT")?"CT":"T",
     technique:l.technique||"", description:l.description||"",
@@ -1332,20 +1351,38 @@ function renderLegend(){
 /* ---------------- home ---------------- */
 function renderHome(){
   const grid=$("#map-grid"); grid.innerHTML="";
+  const db=(state.db&&state.db.maps)||{};
+  let totL=0,totE=0,live=0;
   MAPS.forEach(m=>{
+    const md=db[m.id]||{lineups:[],executes:[]};
+    const L=md.lineups||[],E=md.executes||[];
+    totL+=L.length;totE+=E.length;if(L.length)live++;
+    // in-game photo behind the logo (first picture of the map's lineups)
+    let photo="";
+    for(const l of L){const im=(l.media||[]).filter(x=>/\.(webp|png|jpe?g|gif)$/i.test(x.url||""));if(im.length){photo=im[im.length-1].url;break;}}
+    const bars=Object.entries(TYPES).map(([k,ty])=>{const n=L.filter(l=>l.type===k).length;
+      return `<i style="--c:${ty.color};height:${n?Math.min(34,6+n*2):3}px" title="${ty.label} : ${n}"></i>`;}).join("");
     const card=document.createElement("button");
-    card.className="map-card";
-    card.innerHTML=`<div class="map-card-thumb"><img src="logos/${m.id}.webp" alt="${esc(m.name)}" loading="lazy"></div>
-      <div class="map-card-body"><span class="map-card-name">${m.name}</span></div>`;
-    const img=card.querySelector("img");
+    card.className="map-card"+(L.length?"":" soon");
+    card.innerHTML=`${photo?`<span class="mc-photo" style="background-image:url('${esc(photo)}')"></span>`:""}
+      <span class="mc-logo"><img src="logos/${m.id}.webp" alt="${esc(m.name)}" loading="lazy"></span>
+      <span class="mc-foot">
+        <span class="mc-txt"><span class="map-card-name">${m.name}</span>
+          <span class="map-card-count">${L.length?`<b>${L.length}</b> lineups · <b>${E.length}</b> executes`:(LANG==="en"?"Coming soon":"Bientôt")}</span></span>
+        <span class="mc-bars">${bars}</span>
+      </span>
+      <span class="mc-go">${LANG==="en"?"Open":"Ouvrir"} →</span>`;
+    const img=card.querySelector(".mc-logo img");
     let fellBack=false;
     img.onerror=()=>{
-      if(!fellBack){fellBack=true;img.src=`maps/${m.id}.png`;img.parentElement.classList.add("is-radar");}
-      else{img.onerror=null;img.src=placeholderRadar(m.name);}
+      if(!fellBack){fellBack=true;img.src=`maps/${m.id}.png`;card.classList.add("is-radar");}
+      else{img.onerror=null;img.style.display="none";}
     };
     card.addEventListener("click",()=>openMap(m.id));
     grid.appendChild(card);
   });
+  const st=$("#home-stats");
+  if(st)st.innerHTML=`<div><b>${totL}</b><span>Lineups</span></div><div><b>${totE}</b><span>Executes</span></div><div><b>${live}</b><span>Maps</span></div>`;
   qtRenderHomeFavs();
 }
 
@@ -1407,7 +1444,7 @@ function renderRail(){
           ${ex.description?`<span class="xdesc">${esc(ex.description)}</span>`:""}
           <span class="xmeta">${ex.items.length} ${esc(t("utils"))}</span>
         </button>`).join("")
-      : `<div class="rail-empty">${esc(t("noExecs"))}</div>`}</div>${instaHtml}`;
+      : `<div class="rail-empty">${esc(t("noExecs"))}</div>`}</div>${instaHtml}${railLineupsHTML()}`;
   } else {
     const groups={};
     visibleStrats().forEach(s=>{const z=s.zone||"—";(groups[z]=groups[z]||[]).push(s);});
@@ -1461,11 +1498,44 @@ function renderRail(){
     state.selectedStrat=(state.selectedStrat===b.dataset.strat)?null:b.dataset.strat;state.stratExpand=new Set();
     renderAll();
   }));
+  rail.querySelectorAll("[data-zone]").forEach(b=>b.addEventListener("click",()=>{
+    const z=b.dataset.zone;state.zoneClosed=state.zoneClosed||new Set();
+    state.zoneClosed.has(z)?state.zoneClosed.delete(z):state.zoneClosed.add(z);
+    const sc=rail.scrollTop;renderRail();rail.scrollTop=sc;
+  }));
+  rail.querySelectorAll("[data-lu]").forEach(b=>b.addEventListener("click",()=>{
+    const id=b.dataset.lu;
+    state.activeExec=null;state.activeInsta=null;
+    if(state.openIds.includes(id))state.openIds=state.openIds.filter(x=>x!==id);
+    else state.openIds.push(id);
+    renderAll();
+  }));
   rail.querySelectorAll("[data-insta]").forEach(b=>b.addEventListener("click",()=>{
     state.activeInsta=(state.activeInsta===b.dataset.insta)?null:b.dataset.insta;
     state.openIds=[];state.activeExec=null;
     renderAll();
   }));
+}
+
+/* Left rail: every visible lineup, grouped by where it lands (target) */
+function railLineupsHTML(){
+  const ls=visibleLineups();
+  const groups={};
+  ls.forEach(l=>{const g=l.zone||"";(groups[g]=groups[g]||[]).push(l);});
+  const rank=z=>{const i=ZONE_ORDER.indexOf(z);return i<0?(z?50:99):i;};
+  const order=Object.keys(groups).sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b,undefined,{sensitivity:"base"}));
+  const cmp=(a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"})||(a.variant||"").localeCompare(b.variant||"");
+  state.zoneClosed=state.zoneClosed||new Set();
+  return `<div class="rail-box rail-lus"><div class="rail-h">Lineups <span class="rail-n">${ls.length}</span></div>${
+    order.length?order.map(g=>{const closed=state.zoneClosed.has(g);return `
+      <button class="lu-zone ${closed?"closed":""}" data-zone="${esc(g)}"><span class="chev">${closed?"▸":"▾"}</span>${esc(zoneLabel(g))}<span class="cnt">${groups[g].length}</span></button>
+      ${closed?"":groups[g].sort(cmp).map(l=>`
+      <button class="lu-row ${state.openIds.includes(l.id)?"on":""}" data-lu="${esc(l.id)}">
+        <span class="ic" style="color:${TYPES[l.type]?TYPES[l.type].color:"#888"}">${ICONS[l.type]||""}</span>
+        <span class="nm">${esc(l.name)}</span>
+        <span class="vr">${esc(l.variant||l.side)}</span>
+      </button>`).join("")}`;}).join("")
+    :`<div class="rail-empty">${LANG==="en"?"No lineup matches the filters":"Aucune lineup avec ces filtres"}</div>`}</div>`;
 }
 
 /* ---------------- markers ---------------- */
@@ -2476,6 +2546,13 @@ function renderLineupForm(panel,md){
       <label class="f-label" style="margin-top:4px">${esc(t("name"))}</label>
       <input id="f-name" value="${esc(l.name)}">
 
+      <label class="f-label">${LANG==="en"?"Zone (groups the list)":"Zone (range la liste)"}</label>
+      <div class="f-zone">
+        <div class="seg" id="f-zone-btns">${ZONE_ORDER.slice(0,3).map(z=>`<button type="button" data-z="${z}" class="${l.zone===z?"on":""}">${esc(zoneLabel(z))}</button>`).join("")}</div>
+        <input id="f-zone" value="${esc(l.zone)}" placeholder="${LANG==="en"?"or another name…":"ou un autre nom…"}" list="zone-suggest">
+        <datalist id="zone-suggest">${[...new Set(mapData().lineups.map(x=>x.zone).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
+      </div>
+
       <div class="f-row" style="margin-top:2px">
         <div>
           <label class="f-label">${esc(t("target"))}</label>
@@ -2554,6 +2631,7 @@ function renderLineupForm(panel,md){
     l.target=$("#f-target").value.trim();
     l.variant=$("#f-variant").value.trim();
     l.cluster=$("#f-cluster").value.trim();
+    l.zone=$("#f-zone").value.trim();
     l.technique=$("#f-tech").value.trim();
     l.setpos=qtNormSetpos($("#f-setpos").value);
     l.description=$("#f-desc").value;
@@ -2564,7 +2642,12 @@ function renderLineupForm(panel,md){
   $("#ed-back").addEventListener("click",()=>{commit();state.editingId=null;state.placing=null;$("#mapwrap").classList.remove("placing");renderAll();});
   $("#f-done").addEventListener("click",()=>{commit();state.editingId=null;state.placing=null;$("#mapwrap").classList.remove("placing");toast(t("tLineupSaved"));renderAll();});
   $("#f-del").addEventListener("click",()=>confirmBox(t("delLineupT"),`« ${l.name} » — ${t("delLineupM")}`,()=>deleteLineup(l.id)));
-  ["#f-name","#f-target","#f-variant","#f-cluster","#f-tech","#f-setpos","#f-desc"].forEach(s=>$(s).addEventListener("change",commit));
+  document.querySelectorAll("#f-zone-btns [data-z]").forEach(b=>b.addEventListener("click",()=>{
+    $("#f-zone").value=b.dataset.z;
+    document.querySelectorAll("#f-zone-btns [data-z]").forEach(x=>x.classList.toggle("on",x===b));commit();renderRail();
+  }));
+  $("#f-zone").addEventListener("input",()=>document.querySelectorAll("#f-zone-btns [data-z]").forEach(x=>x.classList.toggle("on",x.dataset.z===$("#f-zone").value.trim())));
+  ["#f-name","#f-target","#f-variant","#f-cluster","#f-zone","#f-tech","#f-setpos","#f-desc"].forEach(s=>$(s).addEventListener("change",commit));
   $("#f-tech").addEventListener("input",e=>{const pv=$("#f-tech-preview");if(pv)pv.innerHTML=techIconsHTML(e.target.value);
     const st=techPickState(e.target.value);
     $$("#f-tech-pick .seg").forEach(sg=>sg.querySelectorAll("button").forEach(x=>{
@@ -3501,5 +3584,6 @@ document.addEventListener("keydown",e=>{
 })();
 
 </script>
+<script src="layout.js"></script>
 </body>
 </html>
