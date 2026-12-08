@@ -64,3 +64,4 @@ body.aimv-open{overflow:hidden}
 .aim-score.ok{border-color:rgba(61,220,132,.5)}.aim-score.ok b{color:#3ddc84}
 .aim-score.mid{border-color:rgba(245,184,61,.5)}.aim-score.mid b{color:#f5b83d}
 .aim-score.ko{border-color:rgba(255,90,90,.5)}.aim-score.ko b{color:#ff5a5a}
+.aimv.nolock{cursor:grab}.aimv.nolock:active{cursor:grabbing}

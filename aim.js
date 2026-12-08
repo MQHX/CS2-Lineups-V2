@@ -22,12 +22,12 @@ const SENS_KEY="cs2_aim_sens";
 const TXT={
 en:{go:"Get in position",goSub:"You are placed where you throw from. Look around with the mouse and click where you aim.",
   start:"Click to start",hint:"Mouse = look · Click = aim here · Shift = precise · Wheel = zoom · Esc = quit",
-  touch:"Drag to look around, then press Aim",shoot:"Aim here",sens:"Sensitivity",
+  touch:"Drag to look around, then press Aim",hintDrag:"Drag = look · Click = aim here · Shift = precise · Wheel = zoom · Esc = quit",shoot:"Aim here",sens:"Sensitivity",
   ok:"Spot on!",close:"Almost",miss:"Missed",off:"off by",show:"Show the right spot",cont:"Continue",retry:"Try again",
   done:"Your aim",redo:"Redo",second:"2nd try",immersive:"Immersive mode",classic:"Classic mode (4 screenshots)"},
 fr:{go:"Se mettre en position",goSub:"Tu es placé à l'endroit du lancer. Regarde autour de toi à la souris et clique là où tu vises.",
   start:"Clique pour commencer",hint:"Souris = regarder · Clic = viser ici · Maj = précis · Molette = zoom · Échap = quitter",
-  touch:"Glisse pour regarder, puis appuie sur Viser",shoot:"Viser ici",sens:"Sensibilité",
+  touch:"Glisse pour regarder, puis appuie sur Viser",hintDrag:"Glisser = regarder · Clic = viser ici · Maj = précis · Molette = zoom · Échap = quitter",shoot:"Viser ici",sens:"Sensibilité",
   ok:"Pile dessus !",close:"Presque",miss:"Raté",off:"écart",show:"Voir le bon point",cont:"Continuer",retry:"Réessayer",
   done:"Ta visée",redo:"Refaire",second:"2e essai",immersive:"Mode immersif",classic:"Mode classique (4 captures)"},
 };
@@ -154,14 +154,25 @@ function openViewer(opts){ // opts:{url, hud(html), onDone(result)}
     if(e.button!==0||touch)return;
     if(e.target.closest(".aimv-res,.aimv-sens,.aimv-close"))return;
     if(V.state!=="aim")return;
+    if(V.noLock)return; // handled by the drag code below
     if(!V.locked){lock();return;}
     shoot();
   });
   // drag to look (touch, or mouse when pointer lock is refused)
   let drag=null;
-  el.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"&&!touch)return;if(e.target.closest("button,.aimv-sens,.aimv-res"))return;drag={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId);});
-  el.addEventListener("pointermove",e=>{if(!drag)return;look(-(e.clientX-drag.x)*1.0,-(e.clientY-drag.y)*1.0,false);drag={x:e.clientX,y:e.clientY};});
-  el.addEventListener("pointerup",()=>{drag=null;});
+  el.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse"&&!touch&&!V.noLock)return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    if(e.target.closest("button,.aimv-sens,.aimv-res"))return;
+    drag={x:e.clientX,y:e.clientY,moved:0,mouse:e.pointerType==="mouse"};el.setPointerCapture(e.pointerId);});
+  el.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);
+    look(-dx,-dy,e.shiftKey);drag.x=e.clientX;drag.y=e.clientY;});
+  el.addEventListener("pointerup",()=>{
+    // without mouse capture: a simple click (no drag) = aim here
+    if(drag&&drag.mouse&&V.noLock&&drag.moved<5&&V.state==="aim")shoot();
+    drag=null;});
+  V.onLockErr=()=>noLockMode();
+  document.addEventListener("pointerlockerror",V.onLockErr);
   el.querySelector(".aimv-shoot").onclick=e=>{e.stopPropagation();if(V.state==="aim")shoot();};
   V.onKey=e=>{
     if(e.key==="Escape"){if(!V.locked){e.preventDefault();closeViewer();}return;}
@@ -169,10 +180,18 @@ function openViewer(opts){ // opts:{url, hud(html), onDone(result)}
   };
   document.addEventListener("keydown",V.onKey,true);
 }
+/* some browsers (e.g. embedded ones) refuse to capture the mouse: switch to "drag to look" */
+function noLockMode(){
+  if(!V||V.noLock)return;
+  V.noLock=true;V.el.classList.add("nolock");V.el.classList.remove("paused");
+  V.el.querySelector(".aimv-hint").textContent=T("hintDrag");
+}
 function lock(){
-  if(!V)return;
-  try{const p=V.el.requestPointerLock({unadjustedMovement:true});if(p&&p.catch)p.catch(()=>{try{V.el.requestPointerLock();}catch(e){}});}
-  catch(e){try{V.el.requestPointerLock();}catch(_){}}
+  if(!V||V.noLock)return;
+  clearTimeout(V.lockT);V.lockT=setTimeout(()=>{if(V&&!V.locked&&V.state==="aim")noLockMode();},500);
+  const plain=()=>{try{const q=V&&V.el.requestPointerLock();if(q&&q.catch)q.catch(()=>noLockMode());}catch(_){noLockMode();}};
+  try{const p=V.el.requestPointerLock({unadjustedMovement:true});if(p&&p.catch)p.catch(plain);}
+  catch(e){plain();}
 }
 /* how far the view centre may move from the picture's centre (image px): the right spot stays on screen-ish */
 function limits(){return [Math.max(V.img.w/2-innerWidth/V.z*0.45,innerWidth/V.z*0.22),Math.max(V.img.h/2-innerHeight/V.z*0.45,innerHeight/V.z*0.22)];}
@@ -187,7 +206,7 @@ function startRound(){
   V.cx=w/2+Math.cos(a)*k*lx;V.cy=h/2+Math.sin(a)*k*ly;
   V.shot=null;V.state="aim";
   V.el.classList.remove("done");V.el.querySelector(".aimv-res").innerHTML="";
-  V.el.classList.toggle("paused",!V.locked&&!V.el.classList.contains("touch"));
+  V.el.classList.toggle("paused",!V.locked&&!V.el.classList.contains("touch")&&!V.noLock);
   draw();
 }
 function shoot(){
@@ -254,6 +273,7 @@ function closeViewer(){
   removeEventListener("resize",V.resize);
   document.removeEventListener("mousemove",V.onMove);
   document.removeEventListener("pointerlockchange",V.onLock);
+  document.removeEventListener("pointerlockerror",V.onLockErr);clearTimeout(V.lockT);
   document.removeEventListener("keydown",V.onKey,true);
   V.el.remove();document.body.classList.remove("aimv-open");V=null;
 }
