@@ -51,5 +51,12 @@ body.todo #todo{display:block}
 .td-table .full{color:var(--he)}
 .td-table .soon th,.td-table .soon td{color:var(--mut)}
 .td-table tfoot th,.td-table tfoot td{font-weight:600;border-bottom:none}
-#home-todo{margin-left:auto;align-self:center}
+.home-acts{margin-left:auto;align-self:center;display:flex;gap:8px}
+.home-acts a{text-decoration:none}
+.td-file{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.td-file textarea{width:100%;font-family:var(--mono);font-size:12px;line-height:1.5}
+.td-file ol{padding-left:20px;font-size:14px;line-height:1.7}
+.td-file code{font-family:var(--mono);font-size:12.5px;background:var(--bg3);border-radius:4px;padding:1px 6px}
+.td-keys{display:flex;gap:10px}.td-keys label{flex:1}
+@media (max-width:900px){.td-file{grid-template-columns:1fr}}
 @media (max-width:900px){.td-grid{grid-template-columns:1fr}.td-list{position:static;max-height:220px}}

@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="execplayer.css">
 <style>
 /* ============================================================
    CS2 LINEUPS — MOBILE
@@ -165,6 +166,26 @@ main{padding:12px 12px calc(96px + var(--safe-b))}
 .pager button:disabled{opacity:.3}
 .pager .pos{flex:0 0 auto;align-self:center;color:var(--mut);font-size:13px;padding:0 4px}
 
+/* ---------- avant match ---------- */
+.mt main{max-width:620px;margin:0 auto}
+.mt-maps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.mt-maps button{height:42px;border-radius:10px;background:var(--bg1);border:1px solid var(--line);font-family:var(--disp);font-weight:600;font-size:13px;color:var(--mut)}
+.mt-maps button.on{color:var(--ink);background:var(--bg3);border-color:var(--ink)}
+.mc{width:100%;text-align:left;display:block;border:1px solid var(--line);border-radius:14px;background:var(--bg1);padding:10px;margin-bottom:8px}
+.mc-h{display:flex;align-items:center;gap:8px}
+.mc-h svg{width:18px;height:18px;flex:0 0 auto}
+.mc-h b{font-size:16px;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-h small{color:var(--mut);font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-t{color:#FFD9A3;font-weight:600;font-size:14px;margin:3px 0 7px}
+.mc-m{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mc-m span{position:relative;border-radius:9px;overflow:hidden;background:#000}
+.mc-m img,.mc-m video{width:100%;aspect-ratio:16/9;object-fit:cover}
+.mc-m em{position:absolute;left:5px;bottom:5px;font-style:normal;font-size:11px;font-weight:600;background:rgba(0,0,0,.72);border-radius:5px;padding:1px 6px}
+.mc ol{margin:6px 0 0 20px;font-size:14px}.mc li{margin:2px 0}
+.mc li i{font-style:normal;color:var(--mut)}
+.mt-why{font-size:13px;color:var(--mut);margin:0 4px 10px}
+.xp-map{margin-top:12px}
+
 /* ---------- fullscreen image ---------- */
 #full{position:fixed;inset:0;z-index:100;background:#000;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom}
 #full img{max-width:100%;max-height:100%;object-fit:contain}
@@ -180,6 +201,7 @@ main{padding:12px 12px calc(96px + var(--safe-b))}
 <div id="toast"></div>
 
 <script src="mapview.js"></script>
+<script src="execplayer.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -192,6 +214,7 @@ main{padding:12px 12px calc(96px + var(--safe-b))}
      #<map>/lineup/<id>     → fiche d'un lineup
      #<map>/exec/<id>       → fiche d'un execute
      #<map>/insta/<id>      → fiche d'un insta
+     #match/<map>/<T|CT>    → fiche « avant match »
    Branchements prévus pour les autres fonctions :
      - lineup.setpos (texte) → bouton « Copier setpos »
      - localStorage cs2_favs (tableau d'ids) → favoris ★
@@ -264,14 +287,16 @@ const I18N={
     desc:"Description",tips:"Tips",where:"Où se placer",copySetpos:"Copier setpos",copied:"Copié ! Colle-le dans la console (~)",
     prev:"Préc.",next:"Suiv.",steps:"Utilitaires dans l'ordre",watch:"Vidéo",favAdd:"Ajouté aux favoris",favDel:"Retiré des favoris",
     tapDot:"Touche un point pour ouvrir le lineup.",items:"lineups",variants:"variantes",step:"Étape",lang:"English",notFound:"Introuvable — retour à la map.",
-    soon:"Bientôt",recent:"Derniers lineups vus",zoomFit:"Voir toute la map"},
+    soon:"Bientôt",match:"Avant match",mBest:"5 lineups essentiels",mExec:"2 executes",mWhy:"Tes favoris ★ d'abord, puis les grenades de tes executes. Mets une ★ sur un lineup pour le choisir toi-même.",
+    mFew:"Seulement {n} lineup(s) {s} sur cette map.",mNone:"Aucun lineup {s} sur cette map.",mNoEx:"Aucun execute {s} sur cette map.",anim:"Animation",recent:"Derniers lineups vus",zoomFit:"Voir toute la map"},
   en:{maps:"Pick your map",favs:"Favorites",lineups:"Lineups",execs:"Executes",radar:"Radar",instas:"Instas",all:"All",
     search:"Search (e.g. window, jungle…)",none:"Nothing here with these filters.",desktop:"🖥 Desktop version",awake:"Keep screen on",
     awakeOn:"Screen stays on",awakeOff:"Normal sleep",noMedia:"No picture for this lineup yet.",
     desc:"Description",tips:"Tips",where:"Where to stand",copySetpos:"Copy setpos",copied:"Copied! Paste it in the console (~)",
     prev:"Prev",next:"Next",steps:"Utility in order",watch:"Video",favAdd:"Added to favorites",favDel:"Removed from favorites",
     tapDot:"Tap a dot to open the lineup.",items:"lineups",variants:"variants",step:"Step",lang:"Français",notFound:"Not found — back to the map.",
-    soon:"Coming soon",recent:"Last lineups viewed",zoomFit:"Show the whole map"},
+    soon:"Coming soon",match:"Before a match",mBest:"5 key lineups",mExec:"2 executes",mWhy:"Your favorites ★ first, then the grenades from your executes. Star a lineup to pick it yourself.",
+    mFew:"Only {n} {s} lineup(s) on this map.",mNone:"No {s} lineup on this map.",mNoEx:"No {s} execute on this map.",anim:"Animation",recent:"Last lineups viewed",zoomFit:"Show the whole map"},
 };
 let LANG=localStorage.getItem("cs2_lang")||((navigator.language||"").startsWith("fr")?"fr":"en");
 const t=k=>(I18N[LANG]||I18N.fr)[k]??k;
@@ -317,7 +342,7 @@ function normMap(md){
     executes:(Array.isArray(md.executes)?md.executes:[]).map(e=>({
       id:String(e.id),name:e.name||"Execute",side:e.side==="CT"?"CT":"T",description:e.description||"",
       media:(Array.isArray(e.media)?e.media:[]).filter(m=>m&&m.url),tips:(Array.isArray(e.tips)?e.tips:[]).filter(Boolean),
-      items:Array.isArray(e.items)?e.items.map(String):[],
+      items:Array.isArray(e.items)?e.items.map(String):[],timing:e.timing&&typeof e.timing==="object"?e.timing:{},
     })),
     instas:(Array.isArray(md.instas)?md.instas:[]).map(n=>({
       id:String(n.id),name:n.name||"Insta",side:n.side==="CT"?"CT":"T",description:n.description||"",image:(n.image||"").trim(),
@@ -369,7 +394,10 @@ const go=h=>{location.hash=h;};
 function route(){
   const r=parseHash();
   const app=$("#app");
+  if(xplayer){xplayer.destroy();xplayer=null;}
+  document.body.classList.toggle("mt",r.map==="match");
   window.scrollTo(0,0);
+  if(r.map==="match"){renderMatch(app,r.kind,r.id);return;}
   if(!MAPS.some(m=>m.id===r.map)){renderHome(app);return;}
   localStorage.setItem("cs2_m_lastmap",r.map);
   if(r.kind==="lineup") return renderLineup(app,r.map,r.id);
@@ -378,6 +406,59 @@ function route(){
   renderMap(app,r.map);
 }
 window.addEventListener("hashchange",route);
+
+/* ============================================================ AVANT MATCH
+   5 lineups et 2 executes, choisis dans l'ordre : favoris, puis grenades
+   utilisées par les executes, puis fiches les plus complètes. */
+function matchPick(d,side){
+  const f=favs(),use=id=>d.executes.filter(e=>e.items.includes(id)).length;
+  const score=l=>(f.includes(l.id)?1000:0)+use(l.id)*10+(l.type==="smoke"?3:0)+(l.media.some(m=>/aim/i.test(m.label||""))?2:0)+(l.setpos?1:0);
+  const all=d.lineups.filter(l=>l.side===side).map((l,i)=>({l,i,s:score(l)})).sort((a,b)=>b.s-a.s||a.i-b.i).map(x=>x.l);
+  // une seule variante par cible, sauf favoris ou s'il en manque
+  const seen=new Set(),first=[],rest=[];
+  for(const l of all){const k=(l.target||l.name).toLowerCase();if(f.includes(l.id)||!seen.has(k)){seen.add(k);first.push(l);}else rest.push(l);}
+  const ex=d.executes.filter(e=>e.side===side).map((e,i)=>({e,i,s:(f.includes(e.id)?100:0)+(e.media.length?1:0)})).sort((a,b)=>b.s-a.s||a.i-b.i).map(x=>x.e);
+  return {best:[...first,...rest].slice(0,5),execs:ex.slice(0,2)};
+}
+function matchMedia2(l){
+  const im=l.media.filter(m=>!isVideo(m.url)),find=re=>im.find(m=>re.test(m.label||""));
+  const st=find(/stand/i)||im[0],am=find(/aim/i)||im.find(m=>m!==st);
+  const pics=[st,am].filter((m,i,a)=>m&&a.indexOf(m)===i);
+  if(pics.length)return pics.map(m=>`<span><img src="${esc(m.url)}" alt="" loading="lazy">${m.label?`<em>${esc(m.label)}</em>`:""}</span>`).join("");
+  const v=l.media.find(m=>isVideo(m.url));
+  return v?`<span><video src="${esc(v.url)}#t=0.1" muted playsinline preload="metadata"></video><em>▶ ${esc(t("watch"))}</em></span>`:"";
+}
+function renderMatch(app,mapId,side){
+  let last={};try{last=JSON.parse(localStorage.getItem("cs2_match")||"{}")||{};}catch(e){}
+  const live=MAPS.filter(m=>md(m.id).lineups.length);
+  if(!live.length){renderHome(app);return;}
+  mapId=[mapId,last.map,localStorage.getItem("cs2_m_lastmap"),live[0].id].find(x=>live.some(m=>m.id===x));
+  side=side==="CT"||side==="T"?side:last.side==="CT"?"CT":"T";
+  localStorage.setItem("cs2_match",JSON.stringify({map:mapId,side}));
+  const d=md(mapId),{best,execs}=matchPick(d,side),say=k=>esc(t(k).replace("{s}",side).replace("{n}",best.length));
+  S.list=[...best.map(l=>"lineup/"+l.id),...execs.map(e=>"exec/"+e.id)];
+  app.innerHTML=`<div class="bar"><button class="ib" id="b-back" aria-label="Maps">${SVG.back}</button>
+      <h1>${esc(t("match"))}<small>${esc(MAPS.find(m=>m.id===mapId).name)} · ${side}</small></h1>${wakeBtn()}</div>
+    <main>
+      <div class="mt-maps">${live.map(m=>`<button data-m="${m.id}" class="${m.id===mapId?"on":""}">${esc(m.name)}</button>`).join("")}</div>
+      <div class="seg" style="margin-bottom:10px">${["T","CT"].map(s=>`<button data-s="${s}" class="${s} ${s===side?"on":""}">${s}</button>`).join("")}</div>
+      <div class="sec-h">${esc(t("mBest"))}</div>
+      <p class="mt-why">${best.length?(best.length<5?say("mFew")+" ":"")+esc(t("mWhy")):say("mNone")}</p>
+      ${best.map(l=>`<button class="mc" data-go="${esc(mapId)}/lineup/${esc(l.id)}">
+        <span class="mc-h" style="color:${TYPES[l.type].color}">${ICONS[l.type]}<b style="color:var(--ink)">${esc(l.name)}</b><small>${esc(l.variant)}</small>${isFav(l.id)?`<span style="color:var(--flash)">★</span>`:""}</span>
+        ${l.technique?`<div class="mc-t">${esc([techShort(l.technique),parseTech(l.technique).note].filter(Boolean).join(" · "))}</div>`:`<div style="height:7px"></div>`}
+        <div class="mc-m">${matchMedia2(l)}</div></button>`).join("")}
+      <div class="sec-h">${esc(t("mExec"))}</div>
+      ${execs.length?execs.map(e=>`<button class="mc" data-go="${esc(mapId)}/exec/${esc(e.id)}">
+        <span class="mc-h" style="color:var(--t)">${SVG.exec}<b style="color:var(--ink)">${esc(e.name)}</b><small>▶ ${esc(t("anim"))}</small>${isFav(e.id)?`<span style="color:var(--flash)">★</span>`:""}</span>
+        <ol>${e.items.map(i=>d.lineups.find(l=>l.id===i)).filter(Boolean).map(l=>`<li>${xpWho(e,l)?`<b>${esc(xpWho(e,l))}</b> `:""}${esc(l.name)} <i>${esc([l.variant,techShort(l.technique)].filter(Boolean).join(" · "))}</i></li>`).join("")}</ol></button>`).join("")
+        :`<p class="mt-why">${say("mNoEx")}</p>`}
+    </main>`;
+  $("#b-back").onclick=()=>go("");
+  bindWake();bindRows(app);
+  app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>replaceHash("match/"+b.dataset.m+"/"+side));
+  app.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>replaceHash("match/"+mapId+"/"+b.dataset.s));
+}
 
 /* ============================================================ ACCUEIL */
 function renderHome(app){
@@ -396,6 +477,7 @@ function renderHome(app){
   app.innerHTML=`
     <div class="bar"><h1>CS2<b>/</b>Lineups<small>${esc(t("maps"))}</small></h1>${wakeBtn()}</div>
     <main>
+      <button class="bigbtn" id="b-match" style="margin:0 0 12px">⏱ ${esc(t("match"))}</button>
       ${favRows.length?`<div class="sec-h">★ ${esc(t("favs"))}</div>${favRows.join("")}<div class="sec-h">Maps</div>`:""}
       <div class="maps">${MAPS.map(m=>{
         const n=md(m.id).lineups.length;
@@ -410,6 +492,7 @@ function renderHome(app){
     </main>`;
   app.querySelectorAll(".mapt").forEach(b=>b.onclick=()=>go(b.dataset.map));
   bindRows(app);
+  $("#b-match").onclick=()=>go("match");
   $("#b-lang").onclick=()=>{LANG=LANG==="fr"?"en":"fr";localStorage.setItem("cs2_lang",LANG);route();};
   bindWake();
 }
@@ -638,12 +721,18 @@ function renderExec(app,mapId,id){
       ${e.media.length?mediaCarousel(e.media):""}
       ${e.description?`<div class="card"><h3>${esc(t("desc"))}</h3><p>${esc(e.description)}</p></div>`:""}
       ${e.tips.length?`<div class="card"><h3>${esc(t("tips"))}</h3><ul>${e.tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+      ${items.length?`<div class="radar xp-map"><div class="maplayer"><img src="maps/${mapId}.png" alt=""></div></div><div class="xp-box" id="xp-box"></div>`:""}
       ${items.length?`<div class="sec-h">${esc(t("steps"))}</div>${items.map((l,i)=>lineupRow(l,mapId,t("step")+" "+(i+1))).join("")}`:""}
     </main>
     ${pager(mapId,"exec/"+id)}`;
   // dans un execute, Préc./Suiv. sur une fiche lineup suit l'ordre de l'execute
   app.querySelectorAll("main [data-go]").forEach(b=>b.onclick=()=>{S.list=items.map(l=>"lineup/"+l.id);go(b.dataset.go);});
   bindHead(mapId,e.id); bindCarousel(); bindPager(mapId,"exec/"+id);
+  if(items.length){
+    const rd=app.querySelector(".xp-map"),layer=rd.querySelector(".maplayer");
+    createMapView({wrap:rd,layer,img:rd.querySelector("img"),points:()=>items.flatMap(l=>[l.throw,l.land])});
+    xplayer=createExecPlayer({layer,box:$("#xp-box"),ex:e,lineups:d.lineups,types:TYPES,icons:ICONS,lang:LANG,esc,always:true});
+  }
 }
 
 function renderInsta(app,mapId,id){
@@ -661,6 +750,7 @@ function renderInsta(app,mapId,id){
 /* Pile de navigation interne : le bouton ← revient à l'écran d'où l'on vient
    (ex. execute → lineup → ← revient à l'execute). Si on arrive par un lien
    direct, ← remonte simplement d'un niveau. Préc./Suiv. remplacent l'écran. */
+let xplayer=null;
 const NAV=[location.hash];
 let replacing=false;
 function replaceHash(h){replacing=true;location.replace("#"+h);}
