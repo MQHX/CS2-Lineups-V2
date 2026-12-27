@@ -1,0 +1,55 @@
+/* ============================================================
+   CS2 LINEUPS — "À compléter" page
+   ============================================================ */
+#todo{display:none;max-width:1280px;margin:0 auto;padding:30px 20px 80px}
+body.todo #home,body.todo #viewer,body.todo #legend{display:none!important}
+body.todo #todo{display:block}
+.td-views{min-width:300px}
+.td-kinds{margin-bottom:0}
+#todo .tr-chip.on{border-color:var(--t);color:var(--ink)}
+#todo .tr-chip b{font-family:var(--mono);font-weight:500;color:var(--t)}
+.td-grid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;align-items:start}
+.td-list{position:sticky;top:76px;max-height:calc(100vh - 100px);overflow-y:auto;border:1px solid var(--line);border-radius:6px;background:var(--bg1);padding:12px 0}
+.td-list .rail-h{padding:0 12px}
+.td-maph{font-family:var(--disp);font-weight:700;font-size:13px;letter-spacing:.12em;text-transform:uppercase;padding:10px 12px 4px}
+.td-list .lu-row{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 12px;font-size:13.5px;border-left:2px solid transparent}
+.td-list .lu-row.on{background:var(--bg3);border-left-color:var(--t)}
+.td-list .lu-row.ok{color:var(--mut)}
+.td-list .lu-row.ok .vr{color:var(--he)}
+.td-list .ic svg,.td-top .ic svg{width:15px;height:15px;display:block}
+.td-list .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-list .vr{font-family:var(--mono);font-size:10.5px;color:var(--mut);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-card{border:1px solid var(--line);border-radius:6px;background:var(--bg1);padding:18px 20px}
+.td-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.td-meta{color:var(--mut);font-size:13px}
+.td-pos{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--mut)}
+.td-media{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:14px;max-width:860px}
+.td-media .media-item img,.td-media .media-item video{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.td-lab{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--mut)}
+.td-warn{font-size:13px;color:var(--flash);margin-top:10px}
+.td-card textarea{width:100%;min-height:0;resize:vertical}
+#td-setpos{font-family:var(--mono);font-size:13px}
+#td-setpos:focus{border-color:var(--t)}
+.td-msg{font-size:13px;margin-top:5px;min-height:1.4em}
+.td-msg.ok{color:var(--he)}.td-msg.warn{color:var(--flash)}.td-msg.bad{color:var(--molotov)}
+#td-techtxt{margin-top:8px}
+.td-card .ed-foot{align-items:center}
+.td-end{padding:50px 20px;text-align:center;color:var(--mut)}
+.td-end .big{font-family:var(--disp);font-size:18px;color:var(--ink);margin-bottom:6px}
+.td-end .btn{margin-top:16px}
+.td-facts{list-style:none;padding:0;margin:0 0 14px;display:flex;gap:8px;flex-wrap:wrap}
+.td-facts li{border:1px solid rgba(255,107,69,.4);background:rgba(255,107,69,.08);border-radius:6px;padding:7px 12px;font-size:13.5px}
+.td-scroll{overflow-x:auto;margin-top:14px}
+.td-table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.td-table th,.td-table td{padding:9px 10px;text-align:center;border-bottom:1px solid var(--line)}
+.td-table thead th{font-family:var(--mono);font-weight:400;font-size:11px;letter-spacing:.06em;color:var(--mut)}
+.td-table thead .t{color:var(--t)}.td-table thead .ct{color:var(--ct)}
+.td-table th:first-child{text-align:left;font-family:var(--disp);font-weight:600}
+.td-table tbody button{color:var(--ink);font:inherit}
+.td-table tbody button:hover{color:var(--t);text-decoration:underline}
+.td-table .zero{color:var(--molotov);background:rgba(255,107,69,.1)}
+.td-table .full{color:var(--he)}
+.td-table .soon th,.td-table .soon td{color:var(--mut)}
+.td-table tfoot th,.td-table tfoot td{font-weight:600;border-bottom:none}
+#home-todo{margin-left:auto;align-self:center}
+@media (max-width:900px){.td-grid{grid-template-columns:1fr}.td-list{position:static;max-height:220px}}
