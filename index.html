@@ -145,11 +145,14 @@ header{height:54px;display:flex;align-items:center;gap:14px;padding:0 18px;borde
 .mapframe .ck2{bottom:46px;right:0;border-left:none;border-top:none}
 .mapwrap{position:relative;width:100%;aspect-ratio:1/1;background:var(--bg1);border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:none}
 .mapwrap img.radar{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.maplayer{position:absolute;left:0;top:0;width:100%;height:100%}
+.mapwrap.zoomed{cursor:grab}
+.mapwrap.panning,.mapwrap.panning *{cursor:grabbing!important}
 .mapwrap.placing{cursor:crosshair}
 .mapwrap.drawing{cursor:crosshair}
 svg.traj{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:4}
-.traj path{fill:none;stroke-width:.5;stroke-dasharray:1.4 1.4;opacity:1;animation:trajDash 1.4s linear infinite}
-@keyframes trajDash{from{stroke-dashoffset:0}to{stroke-dashoffset:-5.6}}
+.traj path{fill:none;stroke-width:calc(.5px*var(--k,1));stroke-dasharray:calc(1.4px*var(--k,1)) calc(1.4px*var(--k,1));opacity:1;animation:trajDash 1.4s linear infinite}
+@keyframes trajDash{from{stroke-dashoffset:0}to{stroke-dashoffset:calc(-5.6px*var(--k,1))}}
 #drawcanvas{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
 .mapwrap.drawing #drawcanvas{pointer-events:auto;z-index:20}
 
@@ -208,8 +211,8 @@ svg.traj{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;ov
 .placing-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:21;font-family:var(--disp);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
   background:var(--t);color:#1A1206;padding:6px 14px;border-radius:99px;display:none;white-space:nowrap}
 .mapwrap.placing .placing-hint{display:block}
-.map-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--mut);padding:30px;z-index:2}
-.map-empty .big{font-family:var(--disp);font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+.map-empty{position:absolute;left:12px;top:12px;display:flex;pointer-events:none;z-index:10}
+.map-empty .big{font-family:var(--disp);font-weight:600;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:rgba(10,13,18,.9);border:1px solid var(--line);border-radius:99px;padding:7px 18px}
 
 /* map tools (draw) */
 .maptools{display:flex;align-items:center;gap:6px;justify-content:center;margin-top:9px;height:32px}
@@ -565,16 +568,18 @@ body.training #train{display:block}
       <div class="mapframe">
         <span class="ck1"></span><span class="ck2"></span>
         <div class="mapwrap" id="mapwrap">
+          <div class="maplayer" id="maplayer">
           <img class="radar" id="radar" alt="Radar" draggable="false">
           <canvas id="drawcanvas"></canvas>
           <svg class="traj" id="traj" viewBox="0 0 100 100" preserveAspectRatio="none">
             <defs id="trajdefs"></defs><g id="trajpaths"></g>
           </svg>
           <div id="markers"></div>
+          </div>
           <div class="coords" id="coordbox">x:— y:—</div>
           <div class="placing-hint" id="placing-hint"></div>
           <div class="map-empty" id="map-empty" style="display:none">
-            <div class="big" id="me-big"></div><div id="me-sub"></div>
+            <div class="big" id="me-big"></div>
           </div>
         </div>
         <div class="maptools" id="maptools"></div>
@@ -623,6 +628,7 @@ body.training #train{display:block}
   <div class="legend-body" id="legend-body"></div>
 </div>
 
+<script src="mapview.js"></script>
 <script src="quick.js"></script>
 <script>
 "use strict";
@@ -634,7 +640,7 @@ body.training #train{display:block}
 const MAPS=[
   {id:"mirage",name:"Mirage"},{id:"inferno",name:"Inferno"},{id:"overpass",name:"Overpass"},
   {id:"nuke",name:"Nuke"},{id:"ancient",name:"Ancient"},{id:"anubis",name:"Anubis"},
-  {id:"dust2",name:"Dust 2"},{id:"train",name:"Train"},
+  {id:"dust2",name:"Dust 2"},{id:"train",name:"Train"},{id:"cache",name:"Cache"},
 ];
 const TYPES={
   smoke:{label:"Smoke",color:"#EDF2F8"},
@@ -781,13 +787,11 @@ en:{
   noExecs:"No executes on this map yet.",
   noStrats:"No strategies yet. Open the editor to create one (eco, full-buy, solo routes…).",
   showAll:"✕ Show all",
-  briefing:"Briefing",
   briefEmpty:"This map is empty. Open the editor (top right) to create your first lineup.",
-  briefText:"Click a marker to open its lineup card. Click an execute or insta on the left panel to view it here.",
   briefExec:"",
   briefStrat:"Click a zone on the map or a strategy on the left to see what to do.",
   howto:"How to",tips:"Tips",zone:"Zone",linked:"Utility & executes",
-  openBriefing:"⤢ Open full briefing",steps:"steps",utils:"utils",
+  steps:"steps",utils:"utils",
   close:"Close",cancel:"Cancel",del:"Delete",
   newLineup:"+ New lineup",newExec:"+ New execute",newStrat:"+ New strategy",
   edLineup:"Editor // lineup",edExec:"Editor // execute",edStrat:"Editor // strategy",
@@ -868,13 +872,11 @@ fr:{
   noExecs:"Aucun execute sur cette map pour l'instant.",
   noStrats:"Aucune stratégie. Ouvre l'éditeur pour en créer (eco, full-buy, routes solo…).",
   showAll:"✕ Tout afficher",
-  briefing:"Briefing",
   briefEmpty:"Cette map est vide. Ouvre l'éditeur (en haut à droite) pour créer ton premier lineup.",
-  briefText:"Clique sur un marqueur pour ouvrir sa fiche. Clique sur un execute ou insta dans le panneau de gauche pour le voir ici.",
   briefExec:"",
   briefStrat:"Clique sur une zone de la map ou une stratégie à gauche pour voir quoi faire.",
   howto:"How to",tips:"Tips",zone:"Zone",linked:"Utilitaires & executes",
-  openBriefing:"⤢ Ouvrir le briefing complet",steps:"étapes",utils:"utils",
+  steps:"étapes",utils:"utils",
   close:"Fermer",cancel:"Annuler",del:"Supprimer",
   newLineup:"+ Nouveau lineup",newExec:"+ Nouvel execute",newStrat:"+ Nouvelle stratégie",
   edLineup:"Éditeur // lineup",edExec:"Éditeur // execute",edStrat:"Éditeur // stratégie",
@@ -1046,7 +1048,7 @@ const state={
   drawMode:false, strokes:[], curStroke:null,
 };
 function mapData(){
-  if(!state.db.maps[state.map]) state.db.maps[state.map]={lineups:[],executes:[],strats:[],drawings:[]};
+  if(!state.db.maps[state.map]) state.db.maps[state.map]={lineups:[],executes:[],strats:[],instas:[],drawings:[]};
   const md=state.db.maps[state.map];
   md.strats=md.strats||[]; md.drawings=md.drawings||[];
   return md;
@@ -1286,6 +1288,7 @@ function openMap(id,push=true){
   img.onerror=()=>{img.onerror=null;img.src=placeholderRadar(m?m.name:id);};
   img.src=`maps/${id}.png`;
   renderAll();
+  mapView.reset();
   requestAnimationFrame(resizeCanvas);
 }
 function resetSelections(){
@@ -1296,8 +1299,7 @@ function placeholderRadar(name){
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900">
     <rect width="900" height="900" fill="#11161E"/>
     <g stroke="#22304233" stroke-width="1">${Array.from({length:17},(_,i)=>`<line x1="${i*56.25}" y1="0" x2="${i*56.25}" y2="900"/><line x1="0" y1="${i*56.25}" x2="900" y2="${i*56.25}"/>`).join("")}</g>
-    <text x="450" y="430" fill="#8E9AAB" font-family="monospace" font-size="34" text-anchor="middle">${esc(name).toUpperCase()}</text>
-    <text x="450" y="475" fill="#5C6878" font-family="monospace" font-size="17" text-anchor="middle">maps/${esc(name).toLowerCase().replace(/\s/g,"")}.png</text>
+    <text x="450" y="460" fill="#8E9AAB" font-family="monospace" font-size="34" text-anchor="middle">${esc(name).toUpperCase()}</text>
   </svg>`;
   return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
 }
@@ -1316,8 +1318,7 @@ function renderChrome(){
   $("#lb-publish").textContent=t("publishBtn");
   $("#lb-export").textContent=t("exportBtn");
   $("#lb-discard").textContent=t("discard");
-  $("#me-big").textContent=LANG==="en"?"No lineups here yet":"Aucun lineup ici pour l'instant";
-  $("#me-sub").textContent=t("briefEmpty");
+  $("#me-big").textContent=qt("soon");
   renderLegend();
   updateLocalbar();
 }
@@ -1369,7 +1370,7 @@ function renderHome(){
       <span class="mc-logo"><img src="logos/${m.id}.webp" alt="${esc(m.name)}" loading="lazy"></span>
       <span class="mc-foot">
         <span class="mc-txt"><span class="map-card-name">${m.name}</span>
-          <span class="map-card-count">${L.length?`<b>${L.length}</b> lineups · <b>${E.length}</b> executes`:(LANG==="en"?"Coming soon":"Bientôt")}</span></span>
+          <span class="map-card-count">${L.length?`<b>${L.length}</b> lineups<br><b>${E.length}</b> executes`:esc(qt("soon"))}</span></span>
         <span class="mc-bars">${bars}</span>
       </span>
       <span class="mc-go">${LANG==="en"?"Open":"Ouvrir"} →</span>`;
@@ -1536,7 +1537,7 @@ function railLineupsHTML(){
         <span class="nm">${esc(l.name)}</span>
         <span class="vr">${esc(l.variant||l.side)}</span>
       </button>`).join("")}`;}).join("")
-    :`<div class="rail-empty">${LANG==="en"?"No lineup matches the filters":"Aucune lineup avec ces filtres"}</div>`}</div>`;
+    :`<div class="rail-empty">${mapHasLineups(state.map)?(LANG==="en"?"No lineup matches the filters":"Aucune lineup avec ces filtres"):esc(qt("soon"))}</div>`}</div>`;
 }
 
 /* ---------------- markers ---------------- */
@@ -1842,7 +1843,7 @@ function renderMarkers(){
       el.style.cursor="grab";
       el.addEventListener("pointerdown",e=>{
         e.preventDefault();
-        const wrap=$("#mapwrap"),rect=wrap.getBoundingClientRect();
+        const rect=$("#maplayer").getBoundingClientRect();
         const move=ev=>{
           const px=Math.max(0,Math.min(100,((ev.clientX-rect.left)/rect.width)*100));
           const py=Math.max(0,Math.min(100,((ev.clientY-rect.top)/rect.height)*100));
@@ -1932,7 +1933,7 @@ function enableDrag(el,obj,key){
   });
 }
 function mapPoint(ev){
-  const r=$("#mapwrap").getBoundingClientRect();
+  const r=$("#maplayer").getBoundingClientRect();
   let x=((ev.clientX-r.left)/r.width)*100, y=((ev.clientY-r.top)/r.height)*100;
   return {x:+Math.max(0,Math.min(100,x)).toFixed(2),y:+Math.max(0,Math.min(100,y)).toFixed(2)};
 }
@@ -1946,8 +1947,7 @@ function renderPanel(){
   if(state.viewMode==="strats"){
     const s=state.selectedStrat?md.strats.find(x=>x.id===state.selectedStrat):null;
     if(s){renderStratDetail(panel,s);return;}
-    panel.innerHTML=`<div class="dr-empty"><div class="big">${esc(t("briefing"))}</div>
-      <p>${esc(md.strats.length?t("briefStrat"):t("noStrats"))}</p></div>`;
+    panel.innerHTML=qtOverviewHTML(md.strats.length?t("briefStrat"):t("noStrats"));
     return;
   }
 
@@ -1961,6 +1961,7 @@ function renderPanel(){
     };
     const open=state.openIds.map(findItem).filter(Boolean);
     if(open.length!==state.openIds.length)state.openIds=open.map(l=>l.id);
+    qtNoteSeen(open.filter(l=>!l._isInsta).map(l=>l.id));
     panel.innerHTML=`
       <div class="dr-pad" style="display:flex;flex-direction:column;gap:11px">
         <div class="dr-eyebrow" style="margin-bottom:0"><span>${open.length} ${open.length===1?esc(t("lineupCnt")):esc(t("lineupsCnt"))}</span>
@@ -2100,8 +2101,7 @@ function renderPanel(){
     }
   }
 
-  panel.innerHTML=`<div class="dr-empty"><div class="big">${esc(t("briefing"))}</div>
-    <p>${esc(md.lineups.length?t("briefText"):t("briefEmpty"))}</p></div>`;
+  panel.innerHTML=qtOverviewHTML(md.lineups.length?"":t("briefEmpty"));
 }
 
 function lineupCardHTML(l){
@@ -2997,15 +2997,20 @@ function renderStratForm(panel,md){
 const canvas=$("#drawcanvas");
 const ctx=canvas.getContext("2d");
 function resizeCanvas(){
-  const wrap=$("#mapwrap");
-  const r=wrap.getBoundingClientRect();
+  const r=$("#maplayer").getBoundingClientRect();
   if(!r.width)return;
-  const dpr=window.devicePixelRatio||1;
+  const dpr=Math.min(window.devicePixelRatio||1,2048/r.width);   // zoomed in: cap the drawing bitmap
   canvas.width=Math.round(r.width*dpr);
   canvas.height=Math.round(r.height*dpr);
   redrawStrokes();
 }
-new ResizeObserver(resizeCanvas).observe($("#mapwrap"));
+new ResizeObserver(resizeCanvas).observe($("#maplayer"));
+const mapView=createMapView({
+  wrap:$("#mapwrap"),layer:$("#maplayer"),img:$("#radar"),
+  blocked:()=>state.drawMode,
+  points:()=>{const md=state.map&&state.db.maps[state.map];
+    return md?[...md.lineups,...(md.instas||[])].flatMap(l=>[l.land,l.throw]):[];},
+});
 function redrawStrokes(){
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.lineCap="round";ctx.lineJoin="round";
@@ -3041,7 +3046,14 @@ function renderMapTools(){
   box.innerHTML=`
     <button class="mt-btn ${state.drawMode?"on":""}" id="mt-draw" title="${esc(t("drawTip"))}">${esc(t("draw"))}</button>
     <button class="mt-btn" id="mt-undo" title="${esc(t("undoTip"))}">${esc(t("undo"))}</button>
-    <button class="mt-btn" id="mt-clear" title="${esc(t("clearTip"))}">${esc(t("clear"))}</button>`;
+    <button class="mt-btn" id="mt-clear" title="${esc(t("clearTip"))}">${esc(t("clear"))}</button>
+    <span class="mt-sep"></span>
+    <button class="mt-btn" id="mt-out" title="${esc(qt("zoomOut"))}" aria-label="${esc(qt("zoomOut"))}">−</button>
+    <button class="mt-btn" id="mt-in" title="${esc(qt("zoomIn"))}" aria-label="${esc(qt("zoomIn"))}">+</button>
+    <button class="mt-btn" id="mt-fit" title="${esc(qt("zoomFit"))}">${esc(qt("zoomFitLbl"))}</button>`;
+  $("#mt-out").addEventListener("click",mapView.zoomOut);
+  $("#mt-in").addEventListener("click",mapView.zoomIn);
+  $("#mt-fit").addEventListener("click",mapView.reset);
   $("#mt-draw").addEventListener("click",()=>{
     state.drawMode=!state.drawMode;
     $("#mapwrap").classList.toggle("drawing",state.drawMode);
@@ -3460,12 +3472,13 @@ function renderTraining(){
   if(!tr.cur){root.innerHTML=trEndHTML();trWireEnd();return;}
   root.innerHTML=trGameHTML();trWireGame();
 }
+function mapHasLineups(id){const md=state.db.maps[id];return !!(md&&md.lineups.length);}
 function trPickerHTML(){
   const chips=Object.entries(TYPES).map(([k,ty])=>`<button class="tr-chip ${tr.types.has(k)?"on":""}" data-ty="${k}"><span style="color:${ty.color};display:inline-flex">${ICONS[k]}</span>${esc(ty.label)}</button>`).join("");
   const sides=["T","CT"].map(s=>`<button class="tr-chip ${tr.sides.has(s)?"on":""}" data-sd="${s}">${s}</button>`).join("");
   const maps=MAPS.map(m=>{const n=trPool(m.id).length;return `<button class="tr-map" data-map="${m.id}" ${n<1?"disabled":""}>
     <img src="logos/${m.id}.webp" alt="" loading="lazy" onerror="this.onerror=null;this.src='maps/${m.id}.png'">
-    <span>${esc(m.name)}<small>${n?n+" "+tt("lineups"):tt("none")}</small></span></button>`;}).join("");
+    <span>${esc(m.name)}<small>${n?n+" "+tt("lineups"):mapHasLineups(m.id)?tt("none"):esc(qt("soon"))}</small></span></button>`;}).join("");
   return `<div class="tr-head"><div><h1 class="tr-title">${esc(tt("title"))}</h1><p class="tr-sub">${esc(tt("sub"))}</p></div></div>
     <div class="tr-filters">${chips}<span style="width:10px"></span>${sides}</div>
     <div class="tr-maps">${maps}</div>`;

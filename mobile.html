@@ -103,7 +103,12 @@ main{padding:12px 12px calc(96px + var(--safe-b))}
 
 /* ---------- radar ---------- */
 .radar{position:relative;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--bg1);border:1px solid var(--line)}
+.radar{touch-action:pan-y}
+.radar.zoomed{touch-action:none}
+.maplayer{position:absolute;left:0;top:0;width:100%;height:100%}
 .radar img{width:100%;height:100%;object-fit:contain}
+.zoomb{position:absolute;right:8px;bottom:8px;z-index:5;display:flex;gap:6px}
+.zoomb button{width:44px;height:44px;border-radius:12px;background:rgba(10,13,18,.88);border:1px solid var(--line);font-size:22px;font-weight:600;line-height:1}
 .dot{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;display:flex;align-items:center;justify-content:center}
 .dot i{width:16px;height:16px;border-radius:50%;border:2px solid #0A0D12;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
 .dot b{position:absolute;top:-6px;right:-2px;font-size:10px;background:#0A0D12;border-radius:8px;padding:0 4px;color:var(--ink)}
@@ -174,6 +179,7 @@ main{padding:12px 12px calc(96px + var(--safe-b))}
 <div id="app"></div>
 <div id="toast"></div>
 
+<script src="mapview.js"></script>
 <script>
 "use strict";
 /* ============================================================
@@ -194,7 +200,7 @@ main{padding:12px 12px calc(96px + var(--safe-b))}
 const MAPS=[
   {id:"mirage",name:"Mirage"},{id:"inferno",name:"Inferno"},{id:"overpass",name:"Overpass"},
   {id:"nuke",name:"Nuke"},{id:"ancient",name:"Ancient"},{id:"anubis",name:"Anubis"},
-  {id:"dust2",name:"Dust 2"},{id:"train",name:"Train"},
+  {id:"dust2",name:"Dust 2"},{id:"train",name:"Train"},{id:"cache",name:"Cache"},
 ];
 const TYPES={
   smoke:{label:"Smoke",color:"#EDF2F8"},
@@ -257,13 +263,15 @@ const I18N={
     awakeOn:"L'écran reste allumé",awakeOff:"Veille normale",noMedia:"Pas encore d'image pour ce lineup.",
     desc:"Description",tips:"Tips",where:"Où se placer",copySetpos:"Copier setpos",copied:"Copié ! Colle-le dans la console (~)",
     prev:"Préc.",next:"Suiv.",steps:"Utilitaires dans l'ordre",watch:"Vidéo",favAdd:"Ajouté aux favoris",favDel:"Retiré des favoris",
-    tapDot:"Touche un point pour ouvrir le lineup.",items:"lineups",variants:"variantes",step:"Étape",lang:"English",notFound:"Introuvable — retour à la map."},
+    tapDot:"Touche un point pour ouvrir le lineup.",items:"lineups",variants:"variantes",step:"Étape",lang:"English",notFound:"Introuvable — retour à la map.",
+    soon:"Bientôt",recent:"Derniers lineups vus",zoomFit:"Voir toute la map"},
   en:{maps:"Pick your map",favs:"Favorites",lineups:"Lineups",execs:"Executes",radar:"Radar",instas:"Instas",all:"All",
     search:"Search (e.g. window, jungle…)",none:"Nothing here with these filters.",desktop:"🖥 Desktop version",awake:"Keep screen on",
     awakeOn:"Screen stays on",awakeOff:"Normal sleep",noMedia:"No picture for this lineup yet.",
     desc:"Description",tips:"Tips",where:"Where to stand",copySetpos:"Copy setpos",copied:"Copied! Paste it in the console (~)",
     prev:"Prev",next:"Next",steps:"Utility in order",watch:"Video",favAdd:"Added to favorites",favDel:"Removed from favorites",
-    tapDot:"Tap a dot to open the lineup.",items:"lineups",variants:"variants",step:"Step",lang:"Français",notFound:"Not found — back to the map."},
+    tapDot:"Tap a dot to open the lineup.",items:"lineups",variants:"variants",step:"Step",lang:"Français",notFound:"Not found — back to the map.",
+    soon:"Coming soon",recent:"Last lineups viewed",zoomFit:"Show the whole map"},
 };
 let LANG=localStorage.getItem("cs2_lang")||((navigator.language||"").startsWith("fr")?"fr":"en");
 const t=k=>(I18N[LANG]||I18N.fr)[k]??k;
@@ -287,6 +295,11 @@ function toggleFav(id){
   localStorage.setItem(FAV_KEY,JSON.stringify(f));
   toast(i>=0?t("favDel"):t("favAdd"));
 }
+
+/* ---------------- derniers lineups vus (partagés avec le bureau) ---------------- */
+const RECENT_KEY="cs2_recent";
+function recent(){try{const a=JSON.parse(localStorage.getItem(RECENT_KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return []}}
+function noteSeen(id){try{localStorage.setItem(RECENT_KEY,JSON.stringify([id,...recent().filter(x=>x!==id)].slice(0,30)));}catch(e){}}
 
 /* ---------------- données ---------------- */
 let DB={maps:{}};
@@ -378,6 +391,8 @@ function renderHome(app){
       d.executes.filter(e=>fl.includes(e.id)).forEach(e=>favRows.push(execRow(e,m.id,m.name)));
     }
   }
+  const recRows=recent().map(id=>{for(const m of MAPS){const l=md(m.id).lineups.find(x=>x.id===id);if(l)return lineupRow(l,m.id,m.name);}return "";})
+    .filter(Boolean).slice(0,5);
   app.innerHTML=`
     <div class="bar"><h1>CS2<b>/</b>Lineups<small>${esc(t("maps"))}</small></h1>${wakeBtn()}</div>
     <main>
@@ -386,7 +401,8 @@ function renderHome(app){
         const n=md(m.id).lineups.length;
         return `<button class="mapt ${n?"":"empty"} ${m.id===last?"last":""}" data-map="${m.id}">
           <img src="logos/${m.id}.webp" alt="" loading="lazy" onerror="if(this.dataset.f){this.remove()}else{this.dataset.f=1;this.src='maps/${m.id}.png'}">
-          <em>${n}</em><span>${esc(m.name)}</span></button>`;}).join("")}</div>
+          <em>${n||esc(t("soon"))}</em><span>${esc(m.name)}</span></button>`;}).join("")}</div>
+      ${recRows.length?`<div class="sec-h">${esc(t("recent"))}</div>${recRows.join("")}`:""}
       <div class="foot">
         <button id="b-lang">${esc(t("lang"))}</button>
         <a href="index.html?desktop=1">${esc(t("desktop"))}</a>
@@ -471,7 +487,7 @@ function renderBody(mapId){
     const ex=d.executes.filter(e=>S.side==="all"||e.side===S.side);
     const ins=d.instas.filter(n=>S.side==="all"||n.side===S.side);
     S.list=ex.map(e=>"exec/"+e.id);
-    body.innerHTML=(ex.length?ex.map(e=>execRow(e,mapId,"")).join(""):`<div class="empty-msg">${esc(t("none"))}</div>`)
+    body.innerHTML=(ex.length?ex.map(e=>execRow(e,mapId,"")).join(""):`<div class="empty-msg">${esc(t(d.lineups.length?"none":"soon"))}</div>`)
       +(ins.length?`<div class="grp">${esc(t("instas"))}</div>${ins.map(n=>instaRow(n,mapId)).join("")}`:"");
     bindRows(body);return;
   }
@@ -486,10 +502,15 @@ function renderBody(mapId){
       if(!s){s={key,x:l.land.x,y:l.land.y,items:[]};spots.push(s);}
       s.items.push(l);
     }
-    body.innerHTML=`<div class="radar"><img src="maps/${mapId}.png" alt="">${spots.map((s,i)=>{
+    body.innerHTML=`<div class="radar"><div class="maplayer"><img src="maps/${mapId}.png" alt="">${spots.map((s,i)=>{
         const c=TYPES[s.items[0].type].color;
         return `<button class="dot" data-i="${i}" style="left:${s.x}%;top:${s.y}%"><i style="background:${c}"></i>${s.items.length>1?`<b>${s.items.length}</b>`:""}</button>`;}).join("")}</div>
-      <div class="radar-pick" id="pick"><div class="empty-msg" style="padding:16px">${esc(t("tapDot"))}</div></div>`;
+        <div class="zoomb"><button data-z="zoomOut" aria-label="−">−</button><button data-z="zoomIn" aria-label="+">+</button><button data-z="reset" aria-label="${esc(t("zoomFit"))}">⤢</button></div></div>
+      <div class="radar-pick" id="pick"><div class="empty-msg" style="padding:16px">${esc(t(d.lineups.length?"tapDot":"soon"))}</div></div>`;
+    const rd=body.querySelector(".radar");
+    const view=createMapView({wrap:rd,layer:rd.querySelector(".maplayer"),img:rd.querySelector("img"),
+      points:()=>d.lineups.map(l=>l.land)});
+    rd.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>view[b.dataset.z]());
     body.querySelectorAll(".dot").forEach(b=>b.onclick=()=>{
       const s=spots[+b.dataset.i];
       if(s.items.length===1){go(mapId+"/lineup/"+s.items[0].id);return;}
@@ -504,7 +525,7 @@ function renderBody(mapId){
   const keys=[...groups.keys()].sort((a,b)=>a.localeCompare(b));
   S.list=[];keys.forEach(k=>groups.get(k).forEach(l=>S.list.push("lineup/"+l.id)));
   body.innerHTML=keys.length?keys.map(k=>`<div class="grp">${esc(k)}</div>${groups.get(k).map(l=>lineupRow(l,mapId,"")).join("")}`).join("")
-    :`<div class="empty-msg">${esc(t("none"))}</div>`;
+    :`<div class="empty-msg">${esc(t(d.lineups.length?"none":"soon"))}</div>`;
   bindRows(body);
 }
 
@@ -586,7 +607,7 @@ async function copyText(txt){
 function renderLineup(app,mapId,id){
   const d=md(mapId); const l=d.lineups.find(x=>x.id===id);
   if(!l){toast(t("notFound"));replaceHash(mapId);return;}
-  const ty=TYPES[l.type];
+  const ty=TYPES[l.type];noteSeen(l.id);
   if(!S.list.includes("lineup/"+id)) S.list=filteredLineups(mapId).map(x=>"lineup/"+x.id);
   // autres variantes de la même cible (ex. Window depuis spawn / depuis top mid)
   const sibs=l.target?d.lineups.filter(x=>x.id!==l.id&&x.target&&x.target.toLowerCase()===l.target.toLowerCase()):[];
