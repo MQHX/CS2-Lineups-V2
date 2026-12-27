@@ -20,6 +20,9 @@ const QT_I18N={
     setposLbl:"Console position (setpos)",
     setposHint:"In game, stand on the spot, aim, type getpos in the console and paste the result here. The card will show a “Copy setpos” button.",
     exec:"Execute",
+    soon:"Coming soon",execsOf:"Executes",recent:"Last lineups viewed",noRecent:"The lineups you open will show up here.",
+    noFavsMap:"No favourites on this map yet — click ☆ on a lineup or an execute.",noExecsMap:"No executes on this map yet.",
+    zoomIn:"Zoom in (mouse wheel)",zoomOut:"Zoom out (mouse wheel)",zoomFit:"Show the whole map",zoomFitLbl:"Fit",
   },
   fr:{
     copySetpos:"⧉ Copier setpos",setposCopied:"setpos copié — colle-le dans la console (sv_cheats 1)",
@@ -30,6 +33,9 @@ const QT_I18N={
     setposLbl:"Position console (setpos)",
     setposHint:"En jeu, place-toi au bon endroit, vise, tape getpos dans la console et colle le résultat ici. La fiche affichera un bouton « Copier setpos ».",
     exec:"Execute",
+    soon:"Bientôt",execsOf:"Executes",recent:"Derniers lineups vus",noRecent:"Les lineups que tu ouvres apparaîtront ici.",
+    noFavsMap:"Pas encore de favori sur cette map — clique sur ☆ sur un lineup ou un execute.",noExecsMap:"Aucun execute sur cette map pour l'instant.",
+    zoomIn:"Zoomer (molette)",zoomOut:"Dézoomer (molette)",zoomFit:"Voir toute la map",zoomFitLbl:"Ajuster",
   },
 };
 function qt(k){const L=(typeof LANG!=="undefined"&&QT_I18N[LANG])?LANG:"en";return QT_I18N[L][k]??QT_I18N.en[k]??k;}
@@ -118,6 +124,36 @@ function qtFavItems(onlyMap){
   return out;
 }
 
+/* ---------------- last lineups viewed (shared with mobile.html) ---------------- */
+const QT_RECENT_KEY="cs2_recent",QT_RECENT_MAX=8;
+let qtOpenBefore=new Set();
+function qtRecent(){try{const a=JSON.parse(localStorage.getItem(QT_RECENT_KEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
+/* Called with the ids currently open; only the newly opened ones move to the top. */
+function qtNoteSeen(ids){
+  const fresh=ids.filter(id=>!qtOpenBefore.has(id));
+  qtOpenBefore=new Set(ids);
+  if(!fresh.length)return;
+  try{localStorage.setItem(QT_RECENT_KEY,JSON.stringify([...fresh.reverse(),...qtRecent().filter(id=>!fresh.includes(id))].slice(0,30)));}catch(e){}
+}
+/* Right panel when nothing is open: favourites, executes, last lineups viewed. */
+function qtOverviewHTML(note){
+  qtOpenBefore=new Set();
+  const md=state.db.maps[state.map]||{lineups:[],executes:[]};
+  const sec=(title,rows,empty)=>`<section class="ov-sec"><div class="rail-h">${title}</div>${
+    rows.length?rows.map(qtRowHTML).join(""):`<p class="ov-none">${esc(empty)}</p>`}</section>`;
+  const recent=qtRecent().map(id=>qtFind("lineup",id,state.map)).filter(Boolean)
+    .slice(0,QT_RECENT_MAX).map(r=>({...r,kind:"lineup"}));
+  const live=md.lineups.length||md.executes.length;
+  return `<div class="dr-pad ov">
+    <h2 class="dr-title">${esc(qtMapName(state.map))}</h2>
+    ${live?"":`<p class="ov-soon">${esc(qt("soon"))}</p>`}
+    ${note?`<p class="ov-note">${esc(note)}</p>`:""}
+    ${live?sec("★ "+esc(qt("favs")),qtFavItems(state.map),qt("noFavsMap"))
+      +sec(esc(qt("execsOf")),md.executes.map(e=>({map:state.map,kind:"exec",item:e})),qt("noExecsMap")):""}
+    ${sec(esc(qt("recent")),recent,qt("noRecent"))}
+  </div>`;
+}
+
 /* ---------------- shared HTML bits ---------------- */
 function qtMapName(id){const m=MAPS.find(x=>x.id===id);return m?m.name:id;}
 function qtStarBtn(id){
@@ -144,7 +180,7 @@ function qtRowHTML(r){
 function qtRailFavsHTML(){
   const favs=qtFavItems(state.map);
   if(!favs.length)return "";
-  return `<div class="rail-box"><div class="rail-h">★ ${esc(qt("favs"))}</div>${favs.map(qtRowHTML).join("")}</div>`;
+  return `<div class="rail-box rail-favs"><div class="rail-h">★ ${esc(qt("favs"))}</div>${favs.map(qtRowHTML).join("")}</div>`;
 }
 /* Home: favourites of every map. */
 function qtRenderHomeFavs(){
