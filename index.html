@@ -19,6 +19,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="quick.css">
 <link rel="stylesheet" href="aim.css">
+<link rel="stylesheet" href="todo.css">
 <style>
 /* ============================================================
    CS2 LINEUPS — tokens
@@ -358,6 +359,7 @@ svg.traj{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;ov
 /* ============================================================ EDITOR */
 .ed-tabs{display:flex;border-bottom:1px solid var(--line)}
 .ed-tab{flex:1;padding:11px 4px;font-family:var(--disp);font-weight:600;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);border-bottom:2px solid transparent}
+.ed-tab-todo{color:var(--t)}
 .ed-tab.on{color:var(--ink);border-bottom-color:var(--t)}
 .ed-list{display:flex;flex-direction:column;gap:6px}
 .ed-row{display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line-soft);border-radius:8px;padding:8px 10px;transition:transform .15s,border-color .15s}
@@ -555,6 +557,7 @@ body.training #train{display:block}
       <h1 class="home-title" id="home-title">CS2 Playbook</h1>
       <p class="home-sub" id="home-sub">made by max</p>
     </div>
+    <button class="btn btn-ghost" id="home-todo"></button>
     <div class="home-stats" id="home-stats"></div>
   </div>
   <div class="map-grid" id="map-grid"></div>
@@ -595,6 +598,7 @@ body.training #train{display:block}
 
 
 <main id="train"></main>
+<main id="todo"></main>
 
 <div class="modal" id="modal">
   <div class="back" data-close="1"></div>
@@ -1086,6 +1090,7 @@ function mapData(){
   // Remember what the site's data looked like, to detect changes made elsewhere before publishing
   if(!state.usingLocal){try{localStorage.setItem(SNAP_KEY,JSON.stringify(state.db));}catch(e){}}
   bindGlobal();
+  state.booted=true;
   renderChrome();
   routeFromHash();
 })();
@@ -1254,7 +1259,9 @@ async function doPublish(cfg,force){
 /* ---------------- routing ---------------- */
 function routeFromHash(){
   const h=location.hash.replace("#","");
+  if(typeof hideTodo==="function"&&!h.startsWith("todo"))hideTodo();
   if(h==="train"||h.startsWith("train/")){openTraining(h.split("/")[1],false);return;}
+  if(h==="todo"||h.startsWith("todo/")){if(typeof openTodo==="function")openTodo(h.split("/")[1],false);return;}
   hideTraining();
   // "#mirage" opens a map; "#mirage/lineup/<id>" or "#mirage/exec/<id>" opens one item (direct link)
   const [mapId,kind,...rest]=decodeURIComponent(h).split("/");
@@ -1266,7 +1273,7 @@ function routeFromHash(){
 window.addEventListener("hashchange",routeFromHash);
 
 function showHome(push=true){
-  hideTraining();
+  hideTraining();hideTodo();
   state.map=null;resetSelections();
   if(push) history.pushState(null,"",location.pathname);
   $("#home").style.display="block"; $("#viewer").style.display="none";
@@ -1275,7 +1282,7 @@ function showHome(push=true){
   renderHome();
 }
 function openMap(id,push=true){
-  hideTraining();
+  hideTraining();hideTodo();
   state.map=id;resetSelections();
   state.editMode=false;state.strokes=[];state.drawMode=false;state.curStroke=null;
   $("#mapwrap").classList.remove("drawing","placing");
@@ -1383,6 +1390,8 @@ function renderHome(){
     card.addEventListener("click",()=>openMap(m.id));
     grid.appendChild(card);
   });
+  const hb=$("#home-todo");
+  if(hb&&typeof openTodo==="function"){hb.textContent="✎ "+td("btn");hb.onclick=()=>openTodo("");}
   const st=$("#home-stats");
   if(st)st.innerHTML=`<div><b>${totL}</b><span>Lineups</span></div><div><b>${totE}</b><span>Executes</span></div><div><b>${live}</b><span>Maps</span></div>`;
   qtRenderHomeFavs();
@@ -2357,9 +2366,11 @@ function renderEditor(panel){
       <button class="ed-tab ${state.edTab==="execs"?"on":""}" data-t="execs">${esc(t("execs"))} (${md.executes.length})</button>
       <button class="ed-tab ${state.edTab==="strats"?"on":""}" data-t="strats">${esc(t("strats"))} (${md.strats.length})</button>
       <button class="ed-tab ${state.edTab==="instas"?"on":""}" data-t="instas">${esc(t("instas"))} (${md.instas.length})</button>
+      <button class="ed-tab ed-tab-todo" id="ed-todo" title="${esc(td("title"))}">${esc(td("btn"))}</button>
     </div>
     <div class="dr-pad" id="ed-body"></div>`;
-  panel.querySelectorAll(".ed-tab").forEach(tb=>tb.addEventListener("click",()=>{
+  $("#ed-todo").addEventListener("click",()=>openTodo(state.map));
+  panel.querySelectorAll(".ed-tab[data-t]").forEach(tb=>tb.addEventListener("click",()=>{
     state.edTab=tb.dataset.t;
     state.viewMode=(tb.dataset.t==="strats")?"strats":"lineups";
     state.editingId=null;state.editingExecId=null;state.editingStratId=null;state.editingInstaId=null;
@@ -2603,8 +2614,8 @@ function renderLineupForm(panel,md){
       <div style="font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:6px" id="f-coords">${t("impact")} ${l.land.x}, ${l.land.y} · ${t("throwLbl")} ${l.throw.x}, ${l.throw.y}</div>
       <div class="f-hint">${esc(t("posHint"))}</div>
 
-      <label class="f-label">${esc(t("desc"))}</label>
-      <textarea id="f-desc">${esc(l.description)}</textarea>
+      ${l.description?`<label class="f-label">${esc(t("desc"))}</label>
+      <textarea id="f-desc">${esc(l.description)}</textarea>`:""}
 
       <label class="f-label">${esc(t("visualsLabel"))}</label>
       <div class="media-toolbar">
@@ -2635,7 +2646,7 @@ function renderLineupForm(panel,md){
     l.zone=$("#f-zone").value.trim();
     l.technique=$("#f-tech").value.trim();
     l.setpos=qtNormSetpos($("#f-setpos").value);
-    l.description=$("#f-desc").value;
+    if($("#f-desc"))l.description=$("#f-desc").value;
     l.media=$$("#f-media .sub-row").map(r=>({url:r.querySelector(".m-url").value.trim(),label:r.querySelector(".m-cap").value.trim()})).filter(m=>m.url);
     l.tips=$$("#f-tips .sub-row").map(r=>r.querySelector(".t-txt").value.trim()).filter(Boolean);
     save();
@@ -2648,7 +2659,7 @@ function renderLineupForm(panel,md){
     document.querySelectorAll("#f-zone-btns [data-z]").forEach(x=>x.classList.toggle("on",x===b));commit();renderRail();
   }));
   $("#f-zone").addEventListener("input",()=>document.querySelectorAll("#f-zone-btns [data-z]").forEach(x=>x.classList.toggle("on",x.dataset.z===$("#f-zone").value.trim())));
-  ["#f-name","#f-target","#f-variant","#f-cluster","#f-zone","#f-tech","#f-setpos","#f-desc"].forEach(s=>$(s).addEventListener("change",commit));
+  ["#f-name","#f-target","#f-variant","#f-cluster","#f-zone","#f-tech","#f-setpos","#f-desc"].forEach(s=>$(s)&&$(s).addEventListener("change",commit));
   $("#f-tech").addEventListener("input",e=>{const pv=$("#f-tech-preview");if(pv)pv.innerHTML=techIconsHTML(e.target.value);
     const st=techPickState(e.target.value);
     $$("#f-tech-pick .seg").forEach(sg=>sg.querySelectorAll("button").forEach(x=>{
@@ -2731,8 +2742,8 @@ function renderInstaForm(panel,md){
       </div>
       <div style="font-family:var(--mono);font-size:11px;color:var(--mut);margin-top:6px">${t("impact")} ${n.land.x}, ${n.land.y} · ${t("throwLbl")} ${n.throw.x}, ${n.throw.y}</div>
 
-      <label class="f-label">${esc(t("desc"))}</label>
-      <textarea id="n-desc">${esc(n.description)}</textarea>
+      ${n.description?`<label class="f-label">${esc(t("desc"))}</label>
+      <textarea id="n-desc">${esc(n.description)}</textarea>`:""}
       <div class="ed-foot">
         <button class="btn btn-amber" id="n-done">${esc(t("done"))}</button>
         <button class="btn btn-danger" id="n-del">${esc(t("del"))}</button>
@@ -2745,7 +2756,7 @@ function renderInstaForm(panel,md){
     n.cluster=$("#n-cluster").value.trim();
     const urlInput=$("#n-image-url");
     if(urlInput)n.image=urlInput.value.trim();
-    n.description=$("#n-desc").value;
+    if($("#n-desc"))n.description=$("#n-desc").value;
     save();
   };
   $("#ed-back").addEventListener("click",()=>{commit();state.editingInstaId=null;state.placing=null;$("#mapwrap").classList.remove("placing");renderAll();});
@@ -2754,7 +2765,7 @@ function renderInstaForm(panel,md){
     md.instas=md.instas.filter(x=>x.id!==n.id);
     state.editingInstaId=null;save();toast(t("tInstaDel"));renderAll();
   }));
-  ["#n-name","#n-target","#n-variant","#n-cluster","#n-desc"].forEach(s=>$(s).addEventListener("change",commit));
+  ["#n-name","#n-target","#n-variant","#n-cluster","#n-desc"].forEach(s=>$(s)&&$(s).addEventListener("change",commit));
   const urlInput=$("#n-image-url");if(urlInput)urlInput.addEventListener("change",commit);
   $("#n-side").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;n.side=b.dataset.v;commit();renderAll();});
   $("#n-place-land").addEventListener("click",()=>togglePlacing("land"));
@@ -2792,8 +2803,8 @@ function renderExecForm(panel,md){
         <button data-v="T" class="${ex.side==="T"?"on":""}">T</button>
         <button data-v="CT" class="${ex.side==="CT"?"on":""}">CT</button>
       </div>
-      <label class="f-label">${esc(t("desc"))}</label>
-      <textarea id="x-desc">${esc(ex.description)}</textarea>
+      ${ex.description?`<label class="f-label">${esc(t("desc"))}</label>
+      <textarea id="x-desc">${esc(ex.description)}</textarea>`:""}
 
       <label class="f-label">${esc(t("videoLabel"))}</label>
       <div class="media-toolbar">
@@ -2830,7 +2841,7 @@ function renderExecForm(panel,md){
     </div>`;
   const commit=()=>{
     ex.name=$("#x-name").value.trim()||"Execute";
-    ex.description=$("#x-desc").value;
+    if($("#x-desc"))ex.description=$("#x-desc").value;
     ex.media=$$("#x-media .sub-row").map(r=>({url:r.querySelector(".m-url").value.trim(),label:r.querySelector(".m-cap").value.trim()})).filter(m=>m.url);
     ex.tips=$$("#x-tips .sub-row").map(r=>r.querySelector(".t-txt").value.trim()).filter(Boolean);
     save();
@@ -2842,7 +2853,7 @@ function renderExecForm(panel,md){
     md.strats.forEach(s=>s.items=s.items.filter(it=>!(it.kind==="exec"&&it.id===ex.id)));
     state.editingExecId=null;save();toast(t("tExecDel"));renderAll();
   }));
-  ["#x-name","#x-desc"].forEach(s=>$(s).addEventListener("change",commit));
+  ["#x-name","#x-desc"].forEach(s=>$(s)&&$(s).addEventListener("change",commit));
   $("#x-side").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;ex.side=b.dataset.v;commit();renderAll();});
   $("#x-media-add").addEventListener("click",()=>{commit();ex.media.push({url:"",label:""});renderAll();});
   $("#x-upload").addEventListener("click",()=>{commit();pickAndUploadMedia(ex,"exec-"+slugify(ex.name||"x"),null,()=>renderAll());});
@@ -3404,6 +3415,7 @@ function trPool(mapId){
 }
 
 function openTraining(mapId,push=true){
+  hideTodo();
   tr.open=true;
   state.map=null;resetSelections();state.editMode=false;
   document.body.classList.add("training");document.body.classList.remove("editmode");
@@ -3600,5 +3612,6 @@ document.addEventListener("keydown",e=>{
 </script>
 <script src="layout.js"></script>
 <script src="aim.js"></script>
+<script src="todo.js"></script>
 </body>
 </html>
