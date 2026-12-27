@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="quick.css">
 <link rel="stylesheet" href="aim.css">
 <link rel="stylesheet" href="todo.css">
+<link rel="stylesheet" href="execplayer.css">
 <style>
 /* ============================================================
    CS2 LINEUPS — tokens
@@ -473,6 +474,13 @@ body.training #train{display:block}
 .tr-map[disabled]{opacity:.35;cursor:not-allowed}
 .tr-map img{width:100%;aspect-ratio:16/9;object-fit:cover}
 .tr-map span{display:flex;justify-content:space-between;padding:9px 12px;font-family:var(--disp);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.tr-map .tr-rate{align-items:center;gap:8px;padding-top:0}
+.tr-rate b{font-size:14px}
+.tr-rate i{flex:1;height:4px;border-radius:2px;background:var(--bg3);overflow:hidden}
+.tr-rate u{display:block;height:100%;background:var(--t)}
+.tr-back{color:var(--flash);font-size:12px;margin-left:6px}
+.tr-forget{color:var(--t);text-decoration:underline}
+.linkrow.playing{border-color:var(--t)}
 .tr-map small{font-family:var(--mono);color:var(--mut);letter-spacing:0;text-transform:none;font-weight:400}
 .tr-game{display:grid;grid-template-columns:minmax(260px,380px) 1fr;gap:20px;align-items:start}
 .tr-card{border:1px solid var(--line);background:var(--bg1);border-radius:var(--r);padding:14px}
@@ -557,7 +565,7 @@ body.training #train{display:block}
       <h1 class="home-title" id="home-title">CS2 Playbook</h1>
       <p class="home-sub" id="home-sub">made by max</p>
     </div>
-    <button class="btn btn-ghost" id="home-todo"></button>
+    <span class="home-acts"><a class="btn btn-ghost" id="home-match" href="mobile.html#match"></a><button class="btn btn-ghost" id="home-todo"></button></span>
     <div class="home-stats" id="home-stats"></div>
   </div>
   <div class="map-grid" id="map-grid"></div>
@@ -633,6 +641,7 @@ body.training #train{display:block}
 </div>
 
 <script src="mapview.js"></script>
+<script src="execplayer.js"></script>
 <script src="quick.js"></script>
 <script>
 "use strict";
@@ -1017,7 +1026,20 @@ function normExec(e){
     description:e.description||"",
     media:Array.isArray(e.media)?e.media.filter(m=>m&&m.url).map(m=>({url:m.url,label:m.label||""})):[],
     tips:Array.isArray(e.tips)?e.tips.filter(Boolean):[],
-    items:Array.isArray(e.items)?e.items:[]};
+    items:Array.isArray(e.items)?e.items:[],
+    ...normTiming(e)};
+}
+/* when each grenade leaves and who throws it; the key only exists once something was filled in */
+function normTiming(e){
+  const out={};
+  for(const id of (Array.isArray(e.items)?e.items:[])){
+    const v=e.timing&&e.timing[id];if(!v)continue;
+    const o={};
+    if(typeof v.t==="number"&&Number.isFinite(v.t))o.t=Math.max(0,v.t);
+    if(typeof v.who==="string"&&v.who.trim())o.who=v.who.trim();
+    if(Object.keys(o).length)out[id]=o;
+  }
+  return Object.keys(out).length?{timing:out}:{};
 }
 function normStrat(s){
   return {id:s.id||uid(),name:s.name||"Strategy",side:(s.side==="CT")?"CT":"T",
@@ -1090,7 +1112,8 @@ function mapData(){
   // Remember what the site's data looked like, to detect changes made elsewhere before publishing
   if(!state.usingLocal){try{localStorage.setItem(SNAP_KEY,JSON.stringify(state.db));}catch(e){}}
   bindGlobal();
-  state.booted=true;
+  // the page scripts loaded after this one (layout, aim, todo) must be there before the first screen
+  if(document.readyState==="loading")await new Promise(r=>document.addEventListener("DOMContentLoaded",r,{once:true}));
   renderChrome();
   routeFromHash();
 })();
@@ -1259,9 +1282,9 @@ async function doPublish(cfg,force){
 /* ---------------- routing ---------------- */
 function routeFromHash(){
   const h=location.hash.replace("#","");
-  if(typeof hideTodo==="function"&&!h.startsWith("todo"))hideTodo();
+  if(!h.startsWith("todo"))hideTodo();
   if(h==="train"||h.startsWith("train/")){openTraining(h.split("/")[1],false);return;}
-  if(h==="todo"||h.startsWith("todo/")){if(typeof openTodo==="function")openTodo(h.split("/")[1],false);return;}
+  if(h==="todo"||h.startsWith("todo/")){openTodo(h.split("/")[1],false);return;}
   hideTraining();
   // "#mirage" opens a map; "#mirage/lineup/<id>" or "#mirage/exec/<id>" opens one item (direct link)
   const [mapId,kind,...rest]=decodeURIComponent(h).split("/");
@@ -1390,8 +1413,9 @@ function renderHome(){
     card.addEventListener("click",()=>openMap(m.id));
     grid.appendChild(card);
   });
+  $("#home-match").textContent="⏱ "+(LANG==="en"?"Before a match":"Avant match");
   const hb=$("#home-todo");
-  if(hb&&typeof openTodo==="function"){hb.textContent="✎ "+td("btn");hb.onclick=()=>openTodo("");}
+  if(hb){hb.textContent="✎ "+td("btn");hb.onclick=()=>openTodo("");}
   const st=$("#home-stats");
   if(st)st.innerHTML=`<div><b>${totL}</b><span>Lineups</span></div><div><b>${totE}</b><span>Executes</span></div><div><b>${live}</b><span>Maps</span></div>`;
   qtRenderHomeFavs();
@@ -1948,8 +1972,11 @@ function mapPoint(ev){
 }
 
 /* ---------------- right panel ---------------- */
+let execPlayer=null;
 function renderPanel(){
   const panel=$("#panel");
+  const xpBefore=execPlayer?{id:execPlayer.id,state:execPlayer.state}:null;
+  if(execPlayer){execPlayer.destroy();execPlayer=null;}
   if(state.editMode){renderEditor(panel);return;}
   const md=mapData();
 
@@ -2070,7 +2097,7 @@ function renderPanel(){
           ${hasMedia?`<div class="media-grid" style="margin-top:14px">${ex.media.map(m=>mediaHTML(m)).join("")}</div>`:`<div class="exec-novideo">${esc(t("noVideo"))}</div>`}
           ${ex.description?`<p class="dr-desc">${esc(ex.description)}</p>`:""}
           ${ex.tips&&ex.tips.length?`<div class="dr-h">${esc(t("tips"))}</div><ul class="tips">${ex.tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
-          ${ex.items.length?`<div class="dr-h">${esc(t("steps"))}</div>`:""}
+          ${ex.items.length?`<div class="xp-box" id="xp-box"></div><div class="dr-h">${esc(t("steps"))}</div>`:""}
           ${ex.items.map((id,i)=>{
             const l=md.lineups.find(x=>x.id===id);if(!l)return"";
             const expanded=state.stratExpand.has("exec-step-"+l.id);
@@ -2091,6 +2118,11 @@ function renderPanel(){
           }).join("")}
         </div>`;
       $("#dr-close").addEventListener("click",()=>{state.activeExec=null;state.stratExpand=new Set();renderAll();});
+      if($("#xp-box"))execPlayer=createExecPlayer({layer:$("#maplayer"),box:$("#xp-box"),ex,lineups:md.lineups,types:TYPES,icons:ICONS,lang:LANG,esc,
+        resume:xpBefore&&xpBefore.id===ex.id?xpBefore.state:null,
+        onFill:()=>{state.editMode=true;state.edTab="execs";state.editingId=null;state.editingExecId=ex.id;renderAll();
+          const el=$("#x-timing");if(el)el.scrollIntoView({block:"center"});},
+        onActive:id=>panel.querySelectorAll("[data-step]").forEach(b=>b.classList.toggle("playing",b.dataset.step===id))});
       panel.querySelectorAll(".media-item:not([data-step-media])").forEach((el,i)=>el.addEventListener("click",()=>openLightbox(ex.media,i)));
       // Step toggle expand
       panel.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>{
@@ -2834,6 +2866,15 @@ function renderExecForm(panel,md){
         }).join(""):`<div class="rail-empty">${esc(t("emptyLineups"))}</div>`}
       </div>
 
+      ${ex.items.length?`<label class="f-label">${LANG==="en"?"Timing and players (animation)":"Temps et joueurs (animation)"}</label>
+      <div class="x-timing" id="x-timing">${ex.items.map((id,i)=>{
+        const l=md.lineups.find(x=>x.id===id);if(!l)return"";const v=(ex.timing||{})[id]||{};
+        return `<div data-id="${esc(id)}"><span class="n">${i+1}</span><span class="nm">${esc(l.name)}${l.variant?` <span style="color:var(--mut)">· ${esc(l.variant)}</span>`:""}</span>
+          <input type="number" class="xt-t" min="0" step="0.1" value="${v.t??""}" placeholder="${LANG==="en"?"sec.":"sec."}">
+          <input class="xt-w" list="xt-who" maxlength="12" value="${esc(v.who||"")}" placeholder="${LANG==="en"?"Player":"Joueur"}"></div>`;}).join("")}</div>
+      <datalist id="xt-who">${[1,2,3,4,5].map(n=>`<option value="${LANG==="en"?"P":"J"}${n}">`).join("")}</datalist>
+      <div class="f-hint">${LANG==="en"?"Seconds after the first grenade (0 = the first one), and who throws it: P1, P2… or a role. Leave empty if you don't know.":"Secondes après la première grenade (0 = la première), et qui la lance : J1, J2… ou un rôle. Laisse vide si tu ne sais pas."}</div>`:""}
+
       <div class="ed-foot">
         <button class="btn btn-amber" id="x-done">${esc(t("done"))}</button>
         <button class="btn btn-danger" id="x-del">${esc(t("del"))}</button>
@@ -2844,6 +2885,10 @@ function renderExecForm(panel,md){
     if($("#x-desc"))ex.description=$("#x-desc").value;
     ex.media=$$("#x-media .sub-row").map(r=>({url:r.querySelector(".m-url").value.trim(),label:r.querySelector(".m-cap").value.trim()})).filter(m=>m.url);
     ex.tips=$$("#x-tips .sub-row").map(r=>r.querySelector(".t-txt").value.trim()).filter(Boolean);
+    const tm={};
+    $$("#x-timing [data-id]").forEach(r=>{const v=r.querySelector(".xt-t").value;
+      tm[r.dataset.id]={t:v===""?undefined:+v,who:r.querySelector(".xt-w").value};});
+    delete ex.timing;Object.assign(ex,normTiming({items:ex.items,timing:tm}));
     save();
   };
   $("#ed-back").addEventListener("click",()=>{commit();state.editingExecId=null;renderAll();});
@@ -2854,6 +2899,7 @@ function renderExecForm(panel,md){
     state.editingExecId=null;save();toast(t("tExecDel"));renderAll();
   }));
   ["#x-name","#x-desc"].forEach(s=>$(s)&&$(s).addEventListener("change",commit));
+  $$("#x-timing input").forEach(i=>i.addEventListener("change",commit));
   $("#x-side").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;ex.side=b.dataset.v;commit();renderAll();});
   $("#x-media-add").addEventListener("click",()=>{commit();ex.media.push({url:"",label:""});renderAll();});
   $("#x-upload").addEventListener("click",()=>{commit();pickAndUploadMedia(ex,"exec-"+slugify(ex.name||"x"),null,()=>renderAll());});
@@ -3368,6 +3414,8 @@ en:{btn:"Training",title:"Training",sub:"Pick a map: a random lineup is drawn. F
   next:"Next lineup →",changeMap:"Change map",openMap:"See on the map",keys:"keys 1-4 to answer · Enter = next",
   score:"score",streak:"streak",left:"left",
   endT:"Map done!",endS:"You went through every lineup of this map.",again:"Start over",retryMiss:"Retry my mistakes",
+  weak:"to review",noWeak:"nothing to review",back:"missed before",memInfo:"Rate over your last 5 answers for each lineup. The ones you miss come back more often. Kept in this browser only.",
+  forget:"Reset",forgetT:"Reset your results?",forgetM:"Your success rates and mistakes will be erased.",
   w:"W",run:"Running",walk:"Walking",crouch:"Crouched",stand:"Stationary",lr:"Left + right click",right:"Right click",jump:"Jumpthrow",throw:"Throw"},
 fr:{btn:"Entraînement",title:"Entraînement",sub:"Choisis une carte : un lineup est tiré au hasard. Retrouve où viser et quel lancer faire, puis vérifie la réponse.",
   types:"Grenades",sides:"Côté",lineups:"lineups",none:"pas assez de lineups",
@@ -3378,6 +3426,8 @@ fr:{btn:"Entraînement",title:"Entraînement",sub:"Choisis une carte : un lineup
   next:"Lineup suivant →",changeMap:"Changer de carte",openMap:"Voir sur la map",keys:"touches 1-4 pour répondre · Entrée = suivant",
   score:"score",streak:"série",left:"restants",
   endT:"Carte terminée !",endS:"Tu as fait tous les lineups de cette carte.",again:"Recommencer",retryMiss:"Refaire mes erreurs",
+  weak:"à revoir",noWeak:"rien à revoir",back:"déjà raté",memInfo:"Taux sur tes 5 dernières réponses par lineup. Ceux que tu rates reviennent plus souvent. Gardé dans ce navigateur seulement.",
+  forget:"Remettre à zéro",forgetT:"Remettre tes résultats à zéro ?",forgetM:"Tes taux de réussite et tes erreurs seront effacés.",
   w:"W",run:"Courir",walk:"Marcher",crouch:"Accroupi",stand:"Immobile",lr:"Clic G+D",right:"Clic droit",jump:"Jumpthrow",throw:"Lancer"},
 };
 const tt=k=>(TR_TXT[LANG]||TR_TXT.en)[k]??TR_TXT.en[k]??k;
@@ -3430,11 +3480,31 @@ function hideTraining(){
   if(!tr.open)return;
   tr.open=false;document.body.classList.remove("training");
 }
+/* ---- memory of past answers (this browser): last 5 answers per lineup, "1" right / "0" wrong ---- */
+const TR_MEM="cs2_train";
+function trMem(){try{const o=JSON.parse(localStorage.getItem(TR_MEM)||"{}");return o&&typeof o==="object"&&!Array.isArray(o)?o:{};}catch(e){return {};}}
+function trRemember(id,ok){const m=trMem();m[id]=(String(m[id]||"")+(ok?"1":"0")).slice(-5);try{localStorage.setItem(TR_MEM,JSON.stringify(m));}catch(e){}}
+/* still weak: wrong last time, or fewer than 2 right answers since the last mistake */
+const trWeak=h=>!!h&&h.includes("0")&&!/11$/.test(h);
+function trStats(mapId){
+  const m=trMem(),L=((state.db.maps[mapId]||{}).lineups||[]).filter(l=>m[l.id]);
+  const all=L.map(l=>m[l.id]).join("");
+  return {seen:L.length,weak:L.filter(l=>trWeak(m[l.id])).length,pct:all.length?Math.round(100*(all.split("1").length-1)/all.length):null};
+}
+/* every lineup once, weak ones first, and weak ones a second time later on */
+function trDeck(pool){
+  const m=trMem(),rank=l=>trWeak(m[l.id])?0:/111$/.test(m[l.id]||"")?2:1;
+  const deck=pool.map(l=>({id:l.id,k:rank(l)*.5+Math.random()})).sort((a,b)=>a.k-b.k).map(x=>x.id);
+  trShuffle(pool.filter(l=>trWeak(m[l.id]))).forEach(l=>{
+    const from=Math.min(deck.length,deck.indexOf(l.id)+4);
+    deck.splice(from+Math.floor(Math.random()*(deck.length-from+1)),0,l.id);});
+  return deck;
+}
 function trStart(mapId,ids){
   tr.map=mapId;
   const pool=trPool(mapId);
-  tr.deck=trShuffle(ids?pool.filter(l=>ids.includes(l.id)):pool).map(l=>l.id);
-  tr.pos=0;tr.ok=0;tr.total=0;tr.streak=0;tr.missed=[];
+  tr.deck=ids?trShuffle(pool.filter(l=>ids.includes(l.id))).map(l=>l.id):trDeck(pool);
+  tr.again={};tr.pos=0;tr.ok=0;tr.total=0;tr.streak=0;tr.missed=[];
   trDeal();
 }
 function trDeal(){
@@ -3473,7 +3543,11 @@ function trMaybeReveal(){
   const techOk=!needTech||trSame(tr.techChoices[tr.pickTech],k);
   tr.lastOk=aimOk&&techOk;tr.lastHalf=!tr.lastOk&&(aimOk||techOk)&&needAim&&needTech;
   tr.total++;
-  if(tr.lastOk){tr.ok++;tr.streak++;}else{tr.streak=0;tr.missed.push(tr.cur.id);}
+  if(tr.lastOk){tr.ok++;tr.streak++;}else{tr.streak=0;if(!tr.missed.includes(tr.cur.id))tr.missed.push(tr.cur.id);}
+  trRemember(tr.cur.id,tr.lastOk);
+  // missed: it comes back a few cards later (at most twice in a run)
+  if(!tr.lastOk&&!tr.deck.includes(tr.cur.id,tr.pos+1)&&(tr.again[tr.cur.id]||0)<2){
+    tr.again[tr.cur.id]=(tr.again[tr.cur.id]||0)+1;tr.deck.splice(Math.min(tr.deck.length,tr.pos+4),0,tr.cur.id);}
 }
 function trNext(){tr.pos++;trDeal();renderTraining();window.scrollTo({top:0,behavior:"smooth"});}
 
@@ -3490,12 +3564,15 @@ function trPickerHTML(){
   const sides=["T","CT"].map(s=>`<button class="tr-chip ${tr.sides.has(s)?"on":""}" data-sd="${s}">${s}</button>`).join("");
   const maps=MAPS.map(m=>{const n=trPool(m.id).length;return `<button class="tr-map" data-map="${m.id}" ${n<1?"disabled":""}>
     <img src="logos/${m.id}.webp" alt="" loading="lazy" onerror="this.onerror=null;this.src='maps/${m.id}.png'">
-    <span>${esc(m.name)}<small>${n?n+" "+tt("lineups"):mapHasLineups(m.id)?tt("none"):esc(qt("soon"))}</small></span></button>`;}).join("");
+    <span>${esc(m.name)}<small>${n?n+" "+tt("lineups"):mapHasLineups(m.id)?tt("none"):esc(qt("soon"))}</small></span>
+    ${(()=>{const s=trStats(m.id);return s.pct===null?"":`<span class="tr-rate"><b>${s.pct} %</b><i><u style="width:${s.pct}%"></u></i><small>${s.weak?`${s.weak} ${esc(tt("weak"))}`:esc(tt("noWeak"))}</small></span>`;})()}</button>`;}).join("");
   return `<div class="tr-head"><div><h1 class="tr-title">${esc(tt("title"))}</h1><p class="tr-sub">${esc(tt("sub"))}</p></div></div>
     <div class="tr-filters">${chips}<span style="width:10px"></span>${sides}</div>
-    <div class="tr-maps">${maps}</div>`;
+    <div class="tr-maps">${maps}</div>
+    ${Object.keys(trMem()).length?`<p class="tr-sub" style="margin-top:16px">${esc(tt("memInfo"))} <button class="tr-forget" id="tr-forget">${esc(tt("forget"))}</button></p>`:""}`;
 }
 function trWirePicker(){
+  const fg=$("#tr-forget");if(fg)fg.onclick=()=>confirmBox(tt("forgetT"),tt("forgetM"),()=>{localStorage.removeItem(TR_MEM);renderTraining();});
   $$("#train [data-ty]").forEach(b=>b.onclick=()=>{const k=b.dataset.ty;if(tr.types.has(k)){if(tr.types.size>1)tr.types.delete(k);}else tr.types.add(k);renderTraining();});
   $$("#train [data-sd]").forEach(b=>b.onclick=()=>{const k=b.dataset.sd;if(tr.sides.has(k)){if(tr.sides.size>1)tr.sides.delete(k);}else tr.sides.add(k);renderTraining();});
   $$("#train [data-map]").forEach(b=>b.onclick=()=>{trStart(b.dataset.map);history.pushState(null,"","#train/"+tr.map);renderTraining();});
@@ -3517,7 +3594,7 @@ function trGameHTML(){
     <div class="tr-legend"><span><i></i>${esc(tt("you"))}</span><span style="color:${ty.color}">● <span style="color:var(--mut)">${esc(tt("lands"))}</span></span></div>`;
   const left=`<div class="tr-card">
     <div class="tr-lname"><span class="ty" style="color:${ty.color}">${ICONS[l.type]||""}</span>${esc(ty.label)} ${esc(l.name)}</div>
-    <div class="tr-meta"><span class="tr-side ${esc(l.side)}">${esc(l.side)}</span>${l.variant?esc(l.variant):""}</div>
+    <div class="tr-meta"><span class="tr-side ${esc(l.side)}">${esc(l.side)}</span>${l.variant?esc(l.variant):""}${!tr.revealed&&trWeak(trMem()[l.id])?` <span class="tr-back">↻ ${esc(tt("back"))}</span>`:""}</div>
     ${radar}
     ${stand?`<div class="tr-stand"><p class="tr-cap">${esc(tt("standPos"))}</p><img src="${esc(stand.url)}" alt="" data-zoom="${esc(stand.url)}"></div>`:""}
   </div>`;

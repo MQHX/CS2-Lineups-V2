@@ -1,7 +1,7 @@
 "use strict";
 /* ============================================================
    CS2 LINEUPS — "À compléter" page (editor)
-   Routes: #todo  ·  #todo/<map>  ·  #todo/gaps
+   Routes: #todo  ·  #todo/<map>  ·  #todo/gaps  ·  #todo/file
    Lists what is missing on each lineup and lets the owner fill it
    quickly: paste getpos, Enter, next. Nothing is ever pre-filled:
    setpos, technique and tips only come from what is typed here.
@@ -9,7 +9,12 @@
    ============================================================ */
 const TD_I18N={
 fr:{btn:"À compléter",title:"À compléter",sub:"Ce qui manque à tes lineups. Colle ton getpos, Entrée, et tu passes au suivant.",
-  fill:"Compléter",gaps:"Trous par map",allMaps:"Toutes",
+  fill:"Compléter",gaps:"Trous par map",file:"Fichier d'entraînement",
+  fSub:"Un fichier à lancer sur ton serveur local : il t'emmène d'un lineup à l'autre.",fNone:"Aucun setpos sur cette map pour l'instant. Complète-les d'abord : le fichier ne contient que tes vraies positions.",
+  fHas:"lineups dans le fichier",fMiss:"sans setpos, laissés de côté",fDown:"Télécharger",fCopy:"Copier le texte",fCopied:"Texte copié",fGo:"Compléter les setpos",
+  fNext:"Touche « suivant » (facultatif)",fPrev:"Touche « précédent » (facultatif)",fKeyWarn:"Attention : CS2 garde ces touches après l'entraînement et elles remplacent leur action actuelle. Laisse vide pour ne rien changer.",
+  fS1:"Mets le fichier dans le dossier de CS2 :",fS2:"Lance la map en partie locale (Entraînement), puis ouvre la console.",fS3:"Tape",fS4:"puis change de lineup avec",
+  fWarn:"Seulement en local : le fichier active sv_cheats.",both2:"Les deux",allMaps:"Toutes",
   k_setpos:"Setpos",k_aim:"Visée",k_tech:"Technique",k_tips:"Conseils",
   empty:"Rien à compléter ici.",done:"Série terminée.",doneSub:"Les modifications sont dans ce navigateur : clique sur « Publier » en haut pour les mettre en ligne.",restart:"Revoir ce qui reste",
   spHint:"En jeu, sur un serveur local (sv_cheats 1) : place-toi, vise, tape getpos dans la console et colle ici la ligne obtenue.",
@@ -23,7 +28,12 @@ fr:{btn:"À compléter",title:"À compléter",sub:"Ce qui manque à tes lineups.
   few:"{t} : seulement {n} au total",noSide:"Aucun lineup {s}",strOnly:"Stratégies seulement sur",strNone:"Aucune stratégie",
   gapsSub:"Une case rouge = rien sur cette map. Les quatre dernières colonnes comptent les lineups déjà complets."},
 en:{btn:"To complete",title:"To complete",sub:"What your lineups are missing. Paste your getpos, press Enter, on to the next one.",
-  fill:"Fill in",gaps:"Gaps by map",allMaps:"All",
+  fill:"Fill in",gaps:"Gaps by map",file:"Practice file",
+  fSub:"A file to run on your local server: it takes you from one lineup to the next.",fNone:"No setpos on this map yet. Fill them in first: the file only holds your real positions.",
+  fHas:"lineups in the file",fMiss:"without setpos, left out",fDown:"Download",fCopy:"Copy the text",fCopied:"Text copied",fGo:"Fill in setpos",
+  fNext:"“Next” key (optional)",fPrev:"“Previous” key (optional)",fKeyWarn:"Careful: CS2 keeps these keys after practice and they replace their current action. Leave empty to change nothing.",
+  fS1:"Put the file in the CS2 folder:",fS2:"Start the map in a local game (Practice), then open the console.",fS3:"Type",fS4:"then switch lineups with",
+  fWarn:"Local only: the file turns sv_cheats on.",both2:"Both",allMaps:"All",
   k_setpos:"Setpos",k_aim:"Aim",k_tech:"Technique",k_tips:"Tips",
   empty:"Nothing to complete here.",done:"All done for this run.",doneSub:"Your changes are in this browser: click “Publish” at the top to put them online.",restart:"Review what is left",
   spHint:"In game, on a local server (sv_cheats 1): stand on the spot, aim, type getpos in the console and paste the line here.",
@@ -46,7 +56,7 @@ const TD_MISSING={
   tech:l=>!l.technique,
   tips:l=>!(l.tips||[]).length,
 };
-const tdS={open:false,view:"fill",map:"",kind:"setpos",queue:[],pos:0,confirm:""};
+const tdS={open:false,view:"fill",map:"",kind:"setpos",queue:[],pos:0,confirm:"",fSide:"",fNext:"",fPrev:""};
 
 const tdMapsOf=()=>MAPS.filter(m=>mapHasLineups(m.id)&&(!tdS.map||m.id===tdS.map));
 function tdCount(kind,mapId){
@@ -72,8 +82,8 @@ function openTodo(arg,push=true){
   tdS.open=true;state.map=null;resetSelections();state.editMode=false;
   document.body.classList.add("todo");document.body.classList.remove("editmode");
   $("#btn-home").style.display="";$("#btn-edit").style.display="none";
-  tdS.view=arg==="gaps"?"gaps":"fill";
-  if(arg!=="gaps")tdS.map=MAPS.some(m=>m.id===arg)?arg:"";
+  tdS.view=arg==="gaps"||arg==="file"?arg:"fill";
+  if(tdS.view==="fill")tdS.map=MAPS.some(m=>m.id===arg)?arg:"";
   if(push){const h="#todo"+(arg?"/"+arg:"");if(location.hash!==h)history.pushState(null,"",h);}
   tdBuildQueue();renderTodo();window.scrollTo(0,0);
 }
@@ -86,10 +96,12 @@ function renderTodo(focus=true){
   root.innerHTML=`<div class="tr-head"><div><h1 class="tr-title">${esc(td("title"))}</h1><p class="tr-sub">${esc(td("sub"))}</p></div>
       <div class="modeswitch td-views">
         <button data-view="fill" class="${tdS.view==="fill"?"on":""}">${esc(td("fill"))}</button>
-        <button data-view="gaps" class="${tdS.view==="gaps"?"on":""}">${esc(td("gaps"))}</button></div></div>
-    ${tdS.view==="gaps"?tdGapsHTML():tdFillHTML()}`;
-  root.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>openTodo(b.dataset.view==="gaps"?"gaps":tdS.map));
+        <button data-view="gaps" class="${tdS.view==="gaps"?"on":""}">${esc(td("gaps"))}</button>
+        <button data-view="file" class="${tdS.view==="file"?"on":""}">${esc(td("file"))}</button></div></div>
+    ${tdS.view==="gaps"?tdGapsHTML():tdS.view==="file"?tdFileHTML():tdFillHTML()}`;
+  root.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>openTodo(b.dataset.view==="fill"?tdS.map:b.dataset.view));
   if(tdS.view==="gaps")root.querySelectorAll("[data-gomap]").forEach(b=>b.onclick=()=>openTodo(b.dataset.gomap));
+  else if(tdS.view==="file")tdWireFile(root);
   else tdWire(root,focus);
 }
 
@@ -234,6 +246,54 @@ function tdGapsHTML(){
     ${TD_KINDS.map((k,i)=>`<td>${sum(r=>r.ok[i])}/${sum(r=>r.n)}</td>`).join("")}</tr></tfoot></table></div>`;
 }
 
+/* ---------------- practice file (.cfg) ---------------- */
+const tdAscii=s=>String(s||"").normalize("NFD").replace(/[^\x20-\x7e]/g,"").replace(/["';\\]/g," ").replace(/\s+/g," ").trim();
+function tdCfgItems(mapId,side){return ((state.db.maps[mapId]||{}).lineups||[]).filter(l=>l.setpos&&(!side||l.side===side));}
+/* One alias per lineup, chained: "suivant"/"precedent" always point to the neighbours. */
+function tdCfg(mapId,side,keyNext,keyPrev){
+  const L=tdCfgItems(mapId,side),fr=LANG==="fr",nx=fr?"suivant":"next_lineup",pv=fr?"precedent":"prev_lineup",n=L.length;
+  const out=[`// CS2 Lineups - ${tdAscii(qtMapName(mapId))}${side?" "+side:""} - ${n} lineups`,
+    "sv_cheats 1","mp_warmup_end","bot_kick","mp_limitteams 0","mp_autoteambalance 0","mp_freezetime 0","mp_roundtime 60","mp_roundtime_defuse 60",
+    "mp_startmoney 60000","mp_maxmoney 60000","mp_buytime 9999","mp_buy_anywhere 1","sv_infinite_ammo 1","ammo_grenade_limit_total 5",
+    "sv_grenade_trajectory_prac_pipreview 1","mp_restartgame 1",""];
+  L.forEach((l,i)=>{
+    const txt=tdAscii([`${i+1}/${n}`,l.side,TYPES[l.type].label,l.name,l.variant&&`(${l.variant})`,l.technique&&`- ${l.technique}`].filter(Boolean).join(" "));
+    out.push(`alias lu_pos${i+1} "${l.setpos};say ${txt}"`,
+      `alias lu_go${i+1} "lu_pos${i+1};alias ${nx} lu_go${(i+1)%n+1};alias ${pv} lu_go${(i-1+n)%n+1}"`);
+  });
+  out.push("",`alias ${nx} lu_go1`,`alias ${pv} lu_go${n}`);
+  if(keyNext)out.push(`bind "${keyNext}" "${nx}"`);if(keyPrev)out.push(`bind "${keyPrev}" "${pv}"`);
+  out.push("",`echo ${tdAscii(fr?`${n} lineups prets. Tape ${nx} ou ${pv}`:`${n} lineups ready. Type ${nx} or ${pv}`)}`);
+  return {text:out.join("\r\n")+"\r\n",name:`lineups_${mapId}${side?"_"+side.toLowerCase():""}`,nx,pv,n};
+}
+function tdFileMap(){return tdS.map||(MAPS.find(m=>tdCfgItems(m.id).length)||{}).id||MAPS[0].id;}
+function tdFileHTML(){
+  const cur=tdFileMap(),all=(state.db.maps[cur]||{lineups:[]}).lineups.filter(l=>!tdS.fSide||l.side===tdS.fSide),c=tdCfg(cur,tdS.fSide,tdS.fNext,tdS.fPrev);
+  return `<p class="tr-sub" style="margin-bottom:12px">${esc(td("fSub"))}</p>
+  <div class="tr-filters td-kinds">${MAPS.filter(m=>mapHasLineups(m.id)).map(m=>`<button class="tr-chip ${m.id===cur?"on":""}" data-fmap="${m.id}">${esc(m.name)} <b>${tdCfgItems(m.id).length}</b></button>`).join("")}</div>
+  <div class="tr-filters">${[["",td("both2")],["T","T"],["CT","CT"]].map(([v,n])=>`<button class="tr-chip ${tdS.fSide===v?"on":""}" data-fside="${v}">${esc(n)}</button>`).join("")}</div>
+  ${!c.n?`<div class="td-end"><p>${esc(td("fNone"))}</p><button class="btn btn-amber" id="td-fgo">${esc(td("fGo"))}</button></div>`:`<div class="td-file">
+    <div><p><b>${c.n}</b> ${esc(td("fHas"))}${all.length>c.n?` · ${all.length-c.n} ${esc(td("fMiss"))}`:""}</p>
+      <div class="ed-foot"><button class="btn btn-amber" id="td-fdown">⬇ ${esc(td("fDown"))} ${c.name}.cfg</button><button class="btn" id="td-fcopy">${esc(td("fCopy"))}</button></div>
+      <div class="td-keys"><label><span class="f-label">${esc(td("fNext"))}</span><input id="td-knext" maxlength="12" value="${esc(tdS.fNext)}"></label>
+        <label><span class="f-label">${esc(td("fPrev"))}</span><input id="td-kprev" maxlength="12" value="${esc(tdS.fPrev)}"></label></div>
+      <div class="f-hint">${esc(td("fKeyWarn"))}</div>
+      <ol style="margin-top:18px"><li>${esc(td("fS1"))} <code>Counter-Strike Global Offensive\\game\\csgo\\cfg</code></li><li>${esc(td("fS2"))}</li>
+        <li>${esc(td("fS3"))} <code>exec ${c.name}</code>, ${esc(td("fS4"))} <code>${c.nx}</code> / <code>${c.pv}</code>.</li></ol>
+      <p class="td-warn">${esc(td("fWarn"))}</p></div>
+    <textarea readonly rows="22" id="td-ftext">${esc(c.text)}</textarea></div>`}`;
+}
+function tdWireFile(root){
+  root.querySelectorAll("[data-fmap]").forEach(b=>b.onclick=()=>{tdS.map=b.dataset.fmap;renderTodo();});
+  root.querySelectorAll("[data-fside]").forEach(b=>b.onclick=()=>{tdS.fSide=b.dataset.fside;renderTodo();});
+  const go=$("#td-fgo");if(go)go.onclick=()=>{tdS.kind="setpos";openTodo(tdFileMap());};
+  const dl=$("#td-fdown");if(!dl)return;
+  const c=()=>tdCfg(tdFileMap(),tdS.fSide,tdS.fNext,tdS.fPrev);
+  dl.onclick=()=>{const f=c(),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([f.text],{type:"text/plain"}));
+    a.download=f.name+".cfg";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+  $("#td-fcopy").onclick=()=>qtCopy(c().text,td("fCopied"));
+  [["#td-knext","fNext"],["#td-kprev","fPrev"]].forEach(([s,k])=>$(s).oninput=e=>{
+    tdS[k]=e.target.value.replace(/[^\w\[\]\-=.,\/]/g,"");$("#td-ftext").value=c().text;});
+}
+
 $("#btn-lang").addEventListener("click",()=>setTimeout(()=>{if(tdS.open)renderTodo();},0));
-/* The main script may already have routed before this file was parsed. */
-if(location.hash.startsWith("#todo")&&state.booted)routeFromHash();

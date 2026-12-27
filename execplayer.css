@@ -1,0 +1,39 @@
+/* CS2 LINEUPS — animated executes (desktop and mobile) */
+.xp-ov{position:absolute;inset:0;pointer-events:none;z-index:12;display:none}
+.xp-on .xp-ov{display:block}
+.xp-on #markers,.xp-on .traj{visibility:hidden}
+.xp-ov svg{position:absolute;inset:0;width:100%;height:100%}
+.xp-ov line{stroke-width:calc(.45px*var(--k,1));stroke-dasharray:calc(1.4px*var(--k,1)) calc(1px*var(--k,1))}
+.xp-from,.xp-nade,.xp-land{position:absolute;transform:translate(-50%,-50%)}
+.xp-from{min-width:22px;height:22px;padding:0 5px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;
+  background:#0A0D12;border:2px solid var(--t);color:var(--t);opacity:.55}
+.xp-from.CT{border-color:var(--ct);color:var(--ct)}
+.xp-from.on{opacity:1;background:var(--t);color:#1A1206}
+.xp-from.CT.on{background:var(--ct);color:#06121F}
+.xp-nade{width:18px;height:18px;filter:drop-shadow(0 0 3px #000)}
+.xp-nade svg{position:static;width:18px;height:18px;display:block}
+.xp-land{width:7%;height:7%;border-radius:50%;background:rgba(225,232,242,.82);box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.xp-land.molotov{width:6%;height:6%;background:rgba(255,107,69,.75)}
+.xp-land.flash{width:9%;height:9%;background:radial-gradient(circle,#fff,rgba(255,215,94,.7) 40%,transparent 70%);box-shadow:none}
+.xp-land.he{width:7%;height:7%;background:radial-gradient(circle,#fff,rgba(126,212,145,.75) 45%,transparent 72%);box-shadow:none}
+.xp-box{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:6px;background:var(--bg2)}
+.xp-ctl{display:flex;align-items:center;gap:8px}
+.xp-btn{flex:0 0 auto;height:36px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg3);color:var(--ink);font-weight:600;font-size:13px}
+.xp-btn[data-x=play]{background:var(--t);border-color:var(--t);color:#1A1206;min-width:104px}
+.xp-bar{position:relative;flex:1;min-width:60px;display:flex;align-items:center}
+.xp-bar input{width:100%;margin:0;padding:0;accent-color:var(--t);height:24px;background:none;border:none}
+.xp-bar i{position:absolute;bottom:-3px;width:4px;height:4px;border-radius:50%;margin-left:-2px;pointer-events:none}
+.xp-time{flex:0 0 auto;font-size:13px;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+.xp-now{margin-top:8px;font-size:14px;min-height:1.5em}
+.xp-now b{color:var(--t)}
+.xp-now span,.xp-roles b{display:inline-block;padding:0 7px;border-radius:9px;background:var(--bg3);border:1px solid var(--line);font-size:12px;font-weight:600}
+.xp-roles{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:6px;font-size:13px}
+.xp-note{margin-top:8px;font-size:12.5px;color:var(--mut)}
+.xp-note button{color:var(--t);text-decoration:underline;font:inherit}
+@media (pointer:coarse){.xp-btn{height:46px;font-size:15px}}
+/* execute editor: when and who */
+.x-timing{display:flex;flex-direction:column;gap:6px}
+.x-timing div{display:grid;grid-template-columns:20px minmax(0,1fr) 84px 96px;gap:8px;align-items:center;font-size:13px}
+.x-timing .n{color:var(--t);font-family:var(--mono)}
+.x-timing input{padding:6px 8px;font-size:13px}
+.x-timing .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
